@@ -112,3 +112,99 @@ def test_ollama_configuration_defaults_to_local_compatible_settings() -> None:
     assert config.base_url == "http://localhost:11434/v1"
     assert config.api_key == "ollama"
     assert config.research_mode is True
+
+
+@pytest.mark.parametrize("backend", ("ollama", "cyfronet"))
+def test_llm_profiles_keep_provider_credentials_and_models_separate(backend) -> None:
+    values = {
+        "APP_ENV": "research",
+        "LLM_BACKEND": backend,
+        "OLLAMA_LLM_MODEL": "local-test-model",
+        "OLLAMA_LLM_BASE_URL": "http://localhost:11434/v1",
+        "OLLAMA_LLM_API_KEY": "test-only-local-token",
+        "CYFRONET_LLM_MODEL": "remote-test-model",
+        "CYFRONET_LLM_BASE_URL": "https://llmlab.plgrid.pl/api/v1",
+        "CYFRONET_LLM_API_KEY": "test-only-remote-token",
+        "LLM_MODEL": "legacy-model",
+        "LLM_BASE_URL": "https://legacy.example/v1",
+        "LLM_API_KEY": "test-only-legacy-token",
+    }
+
+    config = LLMConfig.from_env(values)
+
+    prefix = backend.upper()
+    assert config.backend == backend
+    assert config.model_name == values[f"{prefix}_LLM_MODEL"]
+    assert config.base_url == values[f"{prefix}_LLM_BASE_URL"]
+    assert config.api_key == values[f"{prefix}_LLM_API_KEY"]
+    assert config.api_key not in repr(config)
+
+
+@pytest.mark.parametrize("missing", ("CYFRONET_LLM_MODEL", "CYFRONET_LLM_API_KEY"))
+def test_cyfronet_requires_its_own_model_and_key_without_legacy_fallback(missing) -> None:
+    values = {
+        "LLM_BACKEND": "cyfronet",
+        "CYFRONET_LLM_MODEL": "remote-test-model",
+        "CYFRONET_LLM_API_KEY": "test-only-remote-token",
+        "LLM_MODEL": "local-model",
+        "LLM_API_KEY": "ollama",
+    }
+    values.pop(missing)
+
+    with pytest.raises(LLMConfigurationError, match=missing):
+        LLMConfig.from_env(values)
+
+
+def test_cyfronet_defaults_to_documented_https_endpoint_and_builds_adapter(monkeypatch) -> None:
+    from sentiment_system.bootstrap import config as configuration
+
+    config = LLMConfig.from_env(
+        {
+            "LLM_BACKEND": "cyfronet",
+            "CYFRONET_LLM_MODEL": "remote-test-model",
+            "CYFRONET_LLM_API_KEY": "test-only-remote-token",
+        }
+    )
+    captured = {}
+    scorer = object()
+
+    def build_adapter(**kwargs):
+        captured.update(kwargs)
+        return scorer
+
+    monkeypatch.setattr(configuration, "LocalLlamaLLMScorer", build_adapter)
+
+    assert configuration.build_llm_scorer(config) is scorer
+    assert captured == {
+        "model_name": "remote-test-model",
+        "base_url": "https://llmlab.plgrid.pl/api/v1",
+        "api_key": "test-only-remote-token",
+    }
+
+
+def test_ollama_still_accepts_legacy_provider_settings() -> None:
+    config = LLMConfig.from_env(
+        {
+            "LLM_BACKEND": "ollama",
+            "LLM_MODEL": "legacy-model",
+            "LLM_BASE_URL": "https://legacy.example/v1",
+            "LLM_API_KEY": "test-only-legacy-token",
+        }
+    )
+
+    assert config.model_name == "legacy-model"
+    assert config.base_url == "https://legacy.example/v1"
+    assert config.api_key == "test-only-legacy-token"
+
+
+@pytest.mark.parametrize("base_url", ("http://llmlab.plgrid.pl/api/v1", "https:///api/v1"))
+def test_cyfronet_rejects_invalid_or_unencrypted_endpoints(base_url) -> None:
+    with pytest.raises(LLMConfigurationError, match="CYFRONET_LLM_BASE_URL must be an HTTPS URL"):
+        LLMConfig.from_env(
+            {
+                "LLM_BACKEND": "cyfronet",
+                "CYFRONET_LLM_MODEL": "remote-test-model",
+                "CYFRONET_LLM_API_KEY": "test-only-remote-token",
+                "CYFRONET_LLM_BASE_URL": base_url,
+            }
+        )

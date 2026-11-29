@@ -16,21 +16,66 @@ that can be processed through the same workflow.
 - Ollama is running on the host at `http://127.0.0.1:11434`.
 - The local models are available:
 
-    ollama pull llama3.1:8b
     ollama pull nomic-embed-text
+
+The default scoring provider is Cyfronet PLGrid Forge with
+`google/gemma-4-31B`. Ollama is still used for local embeddings. To use local
+Llama for scoring as well, run `ollama pull llama3.1:8b` and select
+`LLM_BACKEND=ollama` in `.env`.
 
 Create `.env` from `.env.example` if needed. An existing `.env` must contain the
 normal cached-corpus settings:
 
     APP_ENV=research
     SENTIMENT_DATA_ROOT=../sentimentAI-data
-    LLM_BACKEND=ollama
-    LLM_MODEL=llama3.1:8b
+    LLM_BACKEND=cyfronet
+    CYFRONET_LLM_BASE_URL=https://llmlab.plgrid.pl/api/v1
+    CYFRONET_LLM_MODEL=google/gemma-4-31B
+    CYFRONET_LLM_API_KEY=<your-local-inference-key>
     EMBEDDING_BACKEND=ollama
     EMBEDDING_MODEL=nomic-embed-text
     QDRANT_COLLECTION=research_chunks
 
 No special source manifest or company-specific environment variable is needed.
+
+### Separate LLM provider settings
+
+The `.env` file can retain both provider profiles. Select one using
+`LLM_BACKEND=ollama` or `LLM_BACKEND=cyfronet`:
+
+| Setting | Local Llama / Ollama | Cyfronet PLGrid Forge |
+|---|---|---|
+| Model | `OLLAMA_LLM_MODEL` | `CYFRONET_LLM_MODEL` |
+| API URL | `OLLAMA_LLM_BASE_URL` | `CYFRONET_LLM_BASE_URL` |
+| API key | `OLLAMA_LLM_API_KEY` | `CYFRONET_LLM_API_KEY` |
+
+Ollama defaults to `llama3.1:8b`, `http://localhost:11434/v1`, and its local
+`ollama` placeholder key. Compose uses `OLLAMA_LLM_DOCKER_BASE_URL` instead of
+the host-local URL; its default is `http://host.docker.internal:11434/v1`.
+Legacy `LLM_MODEL`, `LLM_BASE_URL`, and `LLM_API_KEY` remain supported when the
+dedicated Ollama settings are absent.
+
+Cyfronet defaults to `https://llmlab.plgrid.pl/api/v1` and requires its own
+nonempty API key and exact model identifier from <https://llmlab.plgrid.pl/models>.
+It never takes the model or credentials from the Ollama or legacy settings.
+Generate the inference key in LLM Lab under the grant's Actions tab and keep it
+only in the ignored `.env`. Existing local keys can be referenced after their
+definition using `CYFRONET_LLM_API_KEY=${LLM_API_KEY}`.
+
+These profiles select configuration for the existing OpenAI-compatible adapter.
+A single live JSON-mode smoke request to `google/gemma-4-31B` succeeded. Full
+financial-scoring, tokenizer compliance and failure-contract verification still
+require FEAT-037/023 work; this smoke check is not research-result verification. See the
+[official PLGrid Forge guide](https://guide.plgrid.pl/en/integrated-platforms/plgrid_forge).
+For direct host startup, load `.env` explicitly, for example:
+
+```bash
+uv run --env-file .env uvicorn sentiment_system.bootstrap.main:app --reload
+```
+
+`make run` loads the same `.env` automatically. Restart the application after
+changing the selected provider. For Compose, recreate the application container
+to apply environment changes.
 
 Research/production startup requires `DATABASE_URL`, `QDRANT_URL`, and
 `SENTIMENT_DATA_ROOT`. PostgreSQL and Qdrant must identify durable servers; the

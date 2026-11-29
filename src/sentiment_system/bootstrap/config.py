@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
 from urllib.parse import urlparse
@@ -16,7 +16,7 @@ from sentiment_system.application.ports.embeddings import EmbeddingProvider
 from sentiment_system.application.ports.llm import LLMScorer
 
 EmbeddingBackend = Literal["local", "mock", "ollama"]
-LLMBackend = Literal["deterministic", "ollama"]
+LLMBackend = Literal["deterministic", "ollama", "cyfronet"]
 
 
 class RuntimeConfigurationError(ValueError):
@@ -121,7 +121,7 @@ class LLMConfig:
     backend: LLMBackend
     model_name: str = "llama3.1:8b"
     base_url: str = "http://localhost:11434/v1"
-    api_key: str = "ollama"
+    api_key: str = field(default="ollama", repr=False)
     research_mode: bool = False
 
     @classmethod
@@ -129,17 +129,36 @@ class LLMConfig:
         """Load provider settings and reject deterministic scoring in research mode."""
         values = os.environ if environ is None else environ
         backend_value = values.get("LLM_BACKEND", "deterministic").strip().casefold()
-        if backend_value not in {"deterministic", "ollama"}:
-            raise LLMConfigurationError("LLM_BACKEND must be 'deterministic' or 'ollama'")
+        if backend_value not in {"deterministic", "ollama", "cyfronet"}:
+            raise LLMConfigurationError("LLM_BACKEND must be 'deterministic', 'ollama', or 'cyfronet'")
         app_env = values.get("APP_ENV", "development").strip().casefold()
         research_mode = app_env in {"research", "production"}
         if backend_value == "deterministic" and research_mode:
             raise LLMConfigurationError("deterministic LLM scoring is not allowed in research mode")
-        model_name = values.get("LLM_MODEL", "llama3.1:8b").strip()
-        base_url = values.get("LLM_BASE_URL", "http://localhost:11434/v1").strip()
-        api_key = values.get("LLM_API_KEY", "ollama").strip()
-        if not model_name or not base_url or not api_key:
-            raise LLMConfigurationError("LLM_MODEL, LLM_BASE_URL, and LLM_API_KEY are required")
+        if backend_value == "cyfronet":
+            settings = {
+                "CYFRONET_LLM_MODEL": values.get("CYFRONET_LLM_MODEL", "").strip(),
+                "CYFRONET_LLM_BASE_URL": values.get("CYFRONET_LLM_BASE_URL", "https://llmlab.plgrid.pl/api/v1").strip(),
+                "CYFRONET_LLM_API_KEY": values.get("CYFRONET_LLM_API_KEY", "").strip(),
+            }
+            missing = [key for key, value in settings.items() if not value]
+            if missing:
+                raise LLMConfigurationError(f"{', '.join(missing)} are required")
+            model_name = settings["CYFRONET_LLM_MODEL"]
+            base_url = settings["CYFRONET_LLM_BASE_URL"]
+            api_key = settings["CYFRONET_LLM_API_KEY"]
+            endpoint = urlparse(base_url)
+            if endpoint.scheme != "https" or not endpoint.hostname:
+                raise LLMConfigurationError("CYFRONET_LLM_BASE_URL must be an HTTPS URL")
+        else:
+            # Legacy generic settings remain supported for existing Ollama-compatible callers.
+            model_name = values.get("OLLAMA_LLM_MODEL", values.get("LLM_MODEL", "llama3.1:8b")).strip()
+            base_url = values.get(
+                "OLLAMA_LLM_BASE_URL", values.get("LLM_BASE_URL", "http://localhost:11434/v1")
+            ).strip()
+            api_key = values.get("OLLAMA_LLM_API_KEY", values.get("LLM_API_KEY", "ollama")).strip()
+            if not model_name or not base_url or not api_key:
+                raise LLMConfigurationError("Ollama LLM model, base URL, and API key are required")
         return cls(
             backend=cast(LLMBackend, backend_value),
             model_name=model_name,

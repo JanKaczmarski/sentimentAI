@@ -86,4 +86,4 @@ status:
 	$(COMPOSE) ps
 
 run:
-	$(UV) run uvicorn sentiment_system.bootstrap.main:app --reload
+	$(UV) run --env-file .env uvicorn sentiment_system.bootstrap.main:app --reload
