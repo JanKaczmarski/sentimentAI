@@ -13,7 +13,7 @@ dependencies = [
     "prometheus-client>=0.21,<1",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.9,<3",
-    "pypdf>=5,<7",
+    "pypdf>=6.21.4,<7",
     "python-dotenv>=1.0,<2",
     "qdrant-client>=1.12,<2",
     "sentence-transformers>=3,<6",
@@ -23,7 +23,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "black>=26.3.1,<27",
+    "black>=26.10.1,<27",
     "isort>=5.13,<7",
     "mypy>=1.15,<2",
     "pip-audit>=2.7,<3",
@@ -43,6 +43,13 @@ packages = ["src/sentiment_system"]
 
 [tool.uv]
 index-strategy = "unsafe-best-match"
+# Security floors for transitive dependencies; keep them out of runtime imports.
+constraint-dependencies = [
+    "filelock>=4.2.1",
+    "msgpack>=1.2.3",
+    "setuptools>=84.1.0",
+    "soupsieve>=4.0.0",
+]
 
 [[tool.uv.index]]
 name = "pypi"
