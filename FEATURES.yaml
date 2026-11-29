@@ -2401,6 +2401,8 @@ features:
     implementation_notes:
       - "Added from the author's 2026-10-19 system-audit request. Cyfronet is an optional inference connection, not a promotion of HPC deployment into core thesis scope."
       - "Before readiness, confirm the actual API URL/protocol, access method, available model identifier, structured-output support and tokenizer. No Cyfronet request or model-policy choice has been made by this audit."
+      - "Author-requested configuration groundwork: separate OLLAMA_LLM_* and CYFRONET_LLM_* profiles selected by LLM_BACKEND, the documented Forge HTTPS base URL, and independent Compose settings. The author selected google/gemma-4-31B as the default; Ollama remains selectable. A single live JSON-mode smoke request succeeded (33 tokens, 0.000066 credits). Full scoring-contract/tokenizer verification and completed FEAT-037 delivery remain separate."
+      - "Configuration verification: 385 tests passed, 40 optional infrastructure/cache cases skipped; targeted configuration tests and host/Compose profile selection passed. Formatting, lint, typing, compilation, build, document/registry and lock checks passed. The existing dependency audit reports 29 vulnerabilities in six packages, so make check is not fully passing; no dependency versions were changed in this configuration increment."
 
   - id: FEAT-038
     title: "Use chronological scoring history and latest completed snapshot runs"

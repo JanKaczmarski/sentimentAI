@@ -12,10 +12,16 @@ services:
       DATABASE_URL: postgresql://sentiment:sentiment@postgres:5432/sentiment
       QDRANT_URL: http://qdrant:6333
       SENTIMENT_DATA_ROOT: /data
-      LLM_BACKEND: ${LLM_BACKEND:-ollama}
+      LLM_BACKEND: ${LLM_BACKEND:-cyfronet}
       LLM_MODEL: ${LLM_MODEL:-llama3.1:8b}
       LLM_API_KEY: ${LLM_API_KEY:-ollama}
-      LLM_BASE_URL: http://host.docker.internal:11434/v1
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      OLLAMA_LLM_MODEL: ${OLLAMA_LLM_MODEL:-${LLM_MODEL:-llama3.1:8b}}
+      OLLAMA_LLM_API_KEY: ${OLLAMA_LLM_API_KEY:-${LLM_API_KEY:-ollama}}
+      OLLAMA_LLM_BASE_URL: ${OLLAMA_LLM_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
+      CYFRONET_LLM_MODEL: ${CYFRONET_LLM_MODEL:-google/gemma-4-31B}
+      CYFRONET_LLM_API_KEY: ${CYFRONET_LLM_API_KEY:-}
+      CYFRONET_LLM_BASE_URL: ${CYFRONET_LLM_BASE_URL:-https://llmlab.plgrid.pl/api/v1}
       EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-ollama}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-ollama}
