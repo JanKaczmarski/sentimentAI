@@ -79,9 +79,25 @@ specification.
   exact-date snapshots required by the thesis; otherwise prediction generation
   is unavailable, with no older-run fallback. See
   `decisions/0019-run-chronology-and-prediction-availability.md`.
-- Evaluate standard chunking and contextual RAG as separate variants.
-- Contextual RAG means generating a document summary and prepending it to its chunks.
-- Enforce a 15,000-token input budget per LLM request; select chunks by importance and retrieval score and record truncation.
+- Preserve the current three-sentence/plain baseline and compare it with a
+  structure-aware chunking variant selected through cached-document experiments
+  and agent-inspected source/output review (FEAT-040/041).
+- Contextual RAG now means generating a short **chunk-specific description**,
+  storing it separately from the original passage, and using description plus
+  passage for contextual embeddings and scoring. This replaces the earlier
+  shared-document-summary proposal in FEAT-031.
+- Ground context only in the same source document and verified metadata; retain
+  selected source spans, generated outputs and cache/encoding identities.
+- Enforce a 15,000-token complete input ceiling and actual provider/tokenizer
+  limits for LLM requests, plus the embedding model's own input limit. Record
+  bounded input selection, omissions and truncation explicitly.
+- Retrieve and cross-encoder-rerank **displayed evidence** against a versioned
+  investor-independent financial objective (FEAT-033). Retrieval relevance does
+  not replace LLM importance or select the scoring/aggregation subset.
+- Evaluate chunking, contextualization and reranking separately on source-linked
+  development queries with an independent confirmation set (FEAT-042). The
+  method/library/model choices and review protocol are specified in
+  [decision 0021](../decisions/0021-structure-aware-contextual-retrieval.md).
 
 ## Evaluation
 

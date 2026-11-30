@@ -1952,7 +1952,7 @@ features:
 
   - id: FEAT-030
     title: "Ingest and index one company's documents on demand"
-    status: in_review
+    status: complete
     priority: high
     depends_on:
       - FEAT-007
@@ -2031,55 +2031,62 @@ features:
       - "Verification passed: black/isort, ruff, mypy, pytest (399 passed with isolated real PostgreSQL and Qdrant), compileall, build, pip-audit (no known vulnerabilities), required-doc/feature validation, uv lock --check and git diff --check. The external WHR replay exceeded an initial 120-second limit; a longer explicit run passed in 313.55 seconds. Other optional external-cache tests were not repeated."
       - "Dimension-changing models fail explicitly against incompatible collections; use a separately configured collection. Mutable model aliases must remain stable for the declared identity. Per-batch counts are collected in memory and persisted at stage boundaries/failure; background checkpoint/resume and browser controls remain with FEAT-032/034."
       - "Published for human review in PR #58 targeting develop: https://github.com/JanKaczmarski/sentimentAI/pull/58. Exact-head remote CI and explicit human approval govern integration."
+      - "Reconciled before FEAT-040: GitHub confirms PR #58 merged into develop at 23e1399f7c12e326d3d49ecc40d2dc59876c4023; that merge is an ancestor of the current origin/develop."
 
   - id: FEAT-031
-    title: "Score chunks with document-level contextual RAG"
+    title: "Contextualize individual chunks for indexing and scoring"
     status: queued
     priority: high
     depends_on:
       - FEAT-011
       - FEAT-030
+      - FEAT-041
     scope:
-      - "Implement the `contextual` scoring variant already declared in decisions/0003-processing-and-scoring-configuration.md: generate one investor-independent, no-investor-information document-level summary per document, then prepend that summary to each of its chunks before scoring."
-      - "Use the existing LLMScorer.score_chunk(chunk, context=...) parameter to carry the prepended summary; do not change the port signature."
-      - "Make the scoring variant (`standard` or `contextual`) an explicit, recorded run configuration value so both declared variants remain independently runnable and comparable, per the pre-registered sensitivity plan."
-      - "Enforce the existing 15,000-token hard input budget per LLM request (summary + chunk, excluding the completion budget) using the selected scoring model's tokenizer; when the budget is exceeded, truncate deterministically and record the truncation flag and tokenizer identifier in provenance, per decisions/0003."
-      - "Record summary-generation provenance (provider, model, tokenizer identifier, prompt version, generation parameters, token usage, raw response, parsed output) in addition to existing per-chunk scoring provenance."
+      - "Generate a short investor-independent description specific to each chunk, grounded in its source document, section and metadata, replacing the shared-document-summary proposal under decision 0021."
+      - "Persist generated descriptions separately from original excerpts; embed description plus chunk and pass the description through the existing LLMScorer.score_chunk(chunk, context=...) boundary."
+      - "Record standard/contextual encoding and scoring variants independently of the chunking version; cache context artifacts by source/chunk, prompt/model and input-selection configuration."
+      - "Enforce model-tokenizer input budgets for context generation and scoring, and the embedding model's input limit for contextual indexing; record selected source spans, omissions, truncation and generation provenance."
+      - "Extend embedding compatibility fingerprints to include the actual contextual encoding and generated-context identity, preserving historical records and the plain encoding baseline."
     non_goals:
-      - "Vector-similarity ('retrieval-based') context selection; this feature only implements the document-summary variant already declared in decisions/0003."
+      - "Choosing a retrieval-bounded scoring subset or using investor thesis text, other documents, future publications or market outcomes as contextualization input."
       - "Changing the aggregation formula, snapshot windows, or Investment Thesis personalization rules in decisions/0005-aggregation-and-personalization-rules.md."
       - "Changing which chunks are eligible for scoring or excluded; soft-exclusion rules are unchanged."
       - "Asynchronous job execution (tracked separately)."
     acceptance_criteria:
       - id: AC-1
-        description: "When the `contextual` variant is selected for a run, one document-level summary is generated per document with an investor-independent prompt containing no Investment Thesis information, using temperature 0 and a 500-token completion budget, and its prompt, raw response, and parsed output are persisted."
+        description: "Contextual mode produces passage-specific descriptions targeting 50-100 generation-model tokens with temperature 0 and a 500-token completion cap; source/chunk identity, input spans, prompt, raw/parsed output and generation configuration are persisted separately from the original excerpt."
       - id: AC-2
-        description: "Every chunk scored under the `contextual` variant is scored with that document's summary passed as context, and the resulting ChunkScoreRecord/provenance identifies the variant used."
+        description: "Contextual indexing embeds the recorded description plus original chunk, and contextual scoring passes that same description as context; evidence responses preserve original quotations and identify generated context separately."
       - id: AC-3
-        description: "The `standard` variant (no prepended summary) continues to produce identical results to the current implementation, so existing behavior and tests are unaffected when `contextual` is not selected."
+        description: "With identical chunks and provider responses, standard mode retains plain encoding and scoring behavior; changed chunking, descriptions, prompts, models or contextual encodings cannot reuse incompatible cached context or vectors."
       - id: AC-4
-        description: "A request whose summary-plus-chunk token count would exceed the 15,000-token input budget is truncated deterministically rather than sent as-is, and the run records the tokenizer identifier, measured input size, and a truncation flag."
+        description: "Complete context-generation and scoring requests respect the 15,000-token input ceiling and configured provider limits, scoring completions are capped at 300 tokens, and contextual embeddings respect their own tokenizer limit; bounded same-document selection and any deterministic truncation retain measured counts, tokenizer IDs and omitted spans."
       - id: AC-5
-        description: "Malformed, incomplete, or non-JSON summary or scoring output is rejected explicitly and never silently converted into a research result, matching the existing scoring-contract behavior in decisions/0003."
+        description: "Malformed context/scoring responses and provider failures are explicit and preserve available failure artifacts; controlled tests reject cross-document/future inputs and the review workflow records unsupported contextual claims rather than treating generated descriptions as source evidence."
     architecture:
       layers:
         - application
         - adapters
       ports:
         - llm
+        - embeddings
+        - vector_store
         - repositories
     research_decisions:
       - "docs/THESIS_DECISIONS.md#rag-and-scoring"
       - "decisions/0003-processing-and-scoring-configuration.md"
+      - "decisions/0021-structure-aware-contextual-retrieval.md"
     verification:
       required_test_levels:
         - unit
         - contract
+        - integration
       required_checks: *code_checks
     blocked_reason: null
     completion_evidence: []
     implementation_notes:
-      - "The tokenizer used to enforce the 15,000-token input budget for the Ollama-served llama3.1:8b model still needs a concrete library choice (e.g. a Hugging Face tokenizer already available transitively via sentence-transformers, or a model-specific tokenizer); this is an implementation detail, not a new research decision, but must be resolved before the feature is marked ready."
+      - "2026-11-30 author-approved revision: per-chunk descriptions replace one shared document summary and participate in both indexing and scoring. Implementation follows FEAT-040's cached-document comparison and FEAT-041's versioned chunking integration."
+      - "Pin concrete tokenizer/configuration identities before readiness; coordinate shared request limits and malformed-provider provenance with FEAT-023 rather than implementing a competing provider layer. A changed input representation is not compatible merely because vector dimension/model name matches."
       - "2026-10-19 audit: ScoreChunks never supplies the existing context argument and no document-summary generation workflow is present. Supporting an optional context string in LocalLlamaLLMScorer alone does not implement contextual RAG."
 
   - id: FEAT-032
@@ -2135,15 +2142,19 @@ features:
       - "Author follow-up from FEAT-038: decide the concrete policy for retrying failed scoring (retryable failures, limits and resume behavior) before implementing recovery. FEAT-038 returns prediction unavailable and adds no retries."
 
   - id: FEAT-033
-    title: "Rank and de-duplicate prediction evidence with vector similarity"
-    status: ready
+    title: "Retrieve and rerank evidence against an explicit financial objective"
+    status: proposed
     priority: medium
     depends_on:
       - FEAT-010
       - FEAT-012
       - FEAT-027
+      - FEAT-031
+      - FEAT-041
     scope:
-      - "Use the existing VectorStore.search() port method to re-rank or de-duplicate the evidence chunks attached to a company snapshot or prediction, for display and explainability only."
+      - "Build a versioned investor-independent financial retrieval objective covering performance, guidance, cash flow, risks and opportunities; current API company/date inputs do not supply a natural-language user query."
+      - "Use contextual vector retrieval to generate candidates, then a selected and pinned local cross-encoder to rerank query/passage pairs, followed by deterministic deduplication for displayed evidence."
+      - "Restrict candidates to evidence eligible for the selected prediction run, company, exact as-of date, source scope, processing/encoding variant and applicable windows; PostgreSQL evidence membership and completed-run exclusions remain authoritative."
       - "Add this as an additive layer that never changes a persisted sentiment score, confidence, or aggregation weight."
       - "Record which chunks were suppressed as near-duplicates or re-ranked, and why, in provenance sufficient to reconstruct the displayed evidence set."
     non_goals:
@@ -2153,31 +2164,36 @@ features:
       - "Any change to the deterministic full-window aggregation input selection; a retrieval-bounded aggregation variant, if pursued later, is a separate feature requiring its own decision record."
     acceptance_criteria:
       - id: AC-1
-        description: "The prediction response's evidence list can be de-duplicated or re-ranked using vector-similarity search over already-indexed chunk embeddings, without changing base_sentiment, personalized_sentiment, or confidence values."
+        description: "A recorded financial objective drives vector candidate retrieval and cross-encoder reranking over eligible evidence; ranking/deduplication changes neither scores/confidence nor the full-window scoring and aggregation inputs for the same run and processing variant."
       - id: AC-2
-        description: "If the vector store is unavailable or a search fails, the existing importance/recency-sorted evidence ordering (sort_evidence) is used unchanged as a fallback, and the prediction request never fails because of this feature."
+        description: "Vector/reranker failure, incompatible contextual points or no eligible candidates retain the existing importance/recency evidence order and record the fallback reason without failing prediction generation."
       - id: AC-3
-        description: "No Investment Thesis free-text field is used to construct a vector query."
+        description: "No thesis free text or future information constructs the objective; controlled retrieval tests cannot surface evidence from another company, run, scope, processing variant or ineligible date/window, even if the vector store returns it."
       - id: AC-4
-        description: "Evidence chunk identifiers, final ordering, and any similarity-derived grouping or suppression are recorded in provenance sufficient to reconstruct why a chunk was included, re-ranked, or suppressed."
+        description: "Objective version, model/tokenizer identity, candidate limits, vector and reranker scores, selected/suppressed IDs, deterministic tie-breaking and fallback provenance reconstruct the displayed evidence; retrieval relevance is not substituted for LLM financial importance."
     architecture:
       layers:
         - application
         - adapters
       ports:
+        - embeddings
         - vector_store
+        - evidence_reranker
         - repositories
     research_decisions:
       - "decisions/0005-aggregation-and-personalization-rules.md"
       - "decisions/0006-reproducible-research-and-runtime-contract.md"
+      - "decisions/0021-structure-aware-contextual-retrieval.md"
     verification:
       required_test_levels:
         - unit
         - contract
+        - integration
       required_checks: *code_checks
     blocked_reason: null
     completion_evidence: []
     implementation_notes:
+      - "2026-11-30 scope revision: retrieval plus explicit query/passage reranking replaces unspecified vector-only ordering. Returned to proposed for readiness review of the concrete local model, objective, candidate limits and deduplication policy; FEAT-042 subsequently evaluates the integrated variants on a separate development confirmation set."
       - "Scoped deliberately narrow: explainability/display only. A retrieval-bounded aggregation variant was considered and intentionally deferred pending an explicit decision update if the team later wants to pre-register and evaluate it."
       - "2026-10-19 audit: QdrantVectorStore.search exists and is tested, but prediction/scoring composition does not invoke search. Current evidence is sorted by importance/recency only, with no semantic reranking, deduplication or ranking provenance."
 
@@ -2501,3 +2517,176 @@ features:
     completion_evidence: []
     implementation_notes:
       - "Requested by the author during FEAT-038 planning. Backlog placeholder only; do not autonomously promote or implement before deciding the behavior."
+
+  - id: FEAT-040
+    title: "Compare and refine chunking on cached financial documents"
+    status: implemented
+    priority: high
+    depends_on:
+      - FEAT-015
+      - FEAT-026
+    scope:
+      - "Build a reproducible offline comparison of current three-sentence chunking, structure-only chunking, and structure-constrained Chonkie/native embedding-based boundary detectors using actual cached source documents."
+      - "Freeze 36 development documents for exploration and 12 disjoint development documents for confirmation across six companies and four source types; retain original-byte hashes, source locations and sampling evidence."
+      - "Have an implementation agent inspect source-versus-chunk outputs, record concrete findings, adjust extraction/boundary settings, rerun and recommend a method/configuration with bounded claims."
+    non_goals:
+      - "Changing production ingestion, frozen corpus membership, held-out source artifacts, scoring rules or market-outcome evaluation."
+      - "Selecting thresholds using held-out publications, sentiment scores or subsequent prices, or declaring chunk quality solely from an LLM grade."
+      - "Adopting Docling, LlamaIndex or LangChain as a new application framework without comparison evidence."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A hash-pinned manifest selects 36 exploration and 12 disjoint confirmation documents published before 2024-08-28, covers META/CRM/V/DIS/WHR/T and 10-K/10-Q/earnings-release/transcript strata, and explicitly reports any unavailable stratum before substitution."
+      - id: AC-2
+        description: "Runnable candidate adapters compare all four strategies with real local embeddings where applicable, actual tokenizer limits, stable source-span mappings, ordered content coverage checks, chunk-size distributions, runtime and embedding-call counts; exact dependency/model/configuration identities are retained."
+      - id: AC-3
+        description: "Agent-authored findings cite source and chunk locations for values/signs, periods/units, table headers, section/speaker/Q&A continuity, omissions, duplication and topic coherence; before/after bundles and bounded iteration history document actual inspection and fixes."
+      - id: AC-4
+        description: "The final report freezes the recommended method/settings before evaluating the 12 confirmation documents, discloses every remaining material issue and distinguishes extraction defects from boundary defects; further tuning requires a new recorded confirmation selection."
+    architecture:
+      layers:
+        - documentation
+        - application
+        - adapters
+      ports:
+        - embeddings
+        - document_sources
+    research_decisions:
+      - "decisions/0021-structure-aware-contextual-retrieval.md#cached-document-review"
+      - "docs/SEC_EXTRACTION_REVIEW.md"
+    verification:
+      required_test_levels:
+        - unit
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_chunking_comparison.py::test_sample_has_independent_balanced_sets_and_no_held_out_records; test_shortage_is_explicit_instead_of_changing_the_sample"
+          - "External data/extraction_reviews/feat040-chunking-v3/selection.json SHA-256 4c537940e0a6f470d64304c9f39bf583042839a81c6fa8f83a191868984cf1fe freezes 36 exploration and 12 disjoint confirmation documents across all six companies and four source types."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "scripts/chunking_lab.py and scripts/chunking_lab_review.py; exact Chonkie 1.7.0 dependency in uv.lock; actual local nomic-embed-text digest, restored WordPiece tokenizer and server-token-count probes retained in each run config."
+          - "CHUNKING_LAB_BUNDLE=../sentimentAI-data/data/extraction_reviews/feat040-chunking-v3 uv run pytest tests/integration/test_chunking_lab.py -q verifies 48 real sources, raw/cleaned hashes, all four strategies, exact ordered text coverage, every chunk token count and frozen configuration without provider calls."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "docs/FEAT_040_DELIVERY.md and external exploration-findings.md/confirmation-findings.md record actual bounded source/output witness inspection for all 48 documents, reviewer identity, cited offsets, three refinement rounds and unresolved material metadata/context defects."
+          - "Regression tests in tests/unit/application/test_chunking_comparison.py and tests/unit/scripts/test_chunking_lab.py cover date-containing narrative misclassified as tables, fragmented rows/headings, speaker initials, original HTML table mapping, source coverage and immutable artifacts."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "External exploration-findings.md freezes the round3 recommendation before confirmation; rounds/confirmation/config.json is byte-identical to rounds/round3/config.json and both retain exact implementation snapshots/hashes."
+          - "External artifacts.json seals 107002 files including real cached vectors, SHA-256 1b6edb4bc9d34cb99c9d7a7576584003a7f22389116e86dc1b97181cf69a7ff6. Confirmation defects are reported without post-confirmation chunking changes."
+    implementation_notes:
+      - "Author-approved planning on 2026-11-30; initially proposed pending readiness review. Existing SEC extraction review/export patterns are reusable, but prior extraction findings do not establish chunk quality."
+      - "2026-11-30 readiness review following explicit author selection: FEAT-015/026 are complete; sampling, comparison strategies, source-grounded review, confirmation protocol and checks are concrete under decision 0021. Local nomic-embed-text is available for real offline embeddings."
+      - "Prototype native semantic boundaries through the existing embeddings port and compare Chonkie compatibility with Python 3.13. LlamaIndex SemanticSplitterNodeParser and LangChain Experimental SemanticChunker are documented alternatives, not required production dependencies."
+      - "Research bundles belong in the external data repository with a committed source/hash-linked findings report; fixtures in the application repo remain small. No library has been selected and no candidate comparison has run as part of this planning change."
+      - "Implemented on feat/040-chunking-comparison from origin/develop ce269e7, carrying prerequisite author-approved planning from 84558c9. TDD first observed missing comparison module, then table/heading fragmentation and absent transcript-boundary handling before implementing candidate fixes."
+      - "Research outcome: original-HTML table span protection and real token budgets provide the clearest observed improvement. Recommend source-structure-first with native semantic splitting as an experimental option; structure-only remains a serious comparator. Chonkie produced 6338 confirmation chunks versus native 3373 and structure-only 2831; this is not retrieval-quality evidence."
+      - "All four strategies preserve exact cleaned-source coverage for 48 documents. Refined candidates have no chunks above 512 WordPiece tokens; baseline has 66 such confirmation chunks and a 4103-token maximum. Speaker attribution, table-caption/continuation metadata and furniture defects prevent direct production adoption; FEAT-041 must resolve them before readiness."
+      - "Verification passed: black/isort checks, ruff, mypy, compileall, build, pip-audit (no known vulnerabilities), governance, lock and diff checks. Full suite with real artifact verification: 399 passed, 40 existing optional infrastructure/external-corpus cases skipped. No production ingestion, API, database or Qdrant behavior changed."
+      - "Local model metadata supplied its actual GGUF tokenizer after an HF certificate-verification failure; no certificate bypass was used. Complete experiment artifacts occupy about 1.64 GB, largely reusable real vectors. Hash-sealing required a longer explicit command timeout; it completed successfully."
+      - "Application implementation and source-linked findings report are delivered separately from the external experiment bundle, which remains local pending publication instructions; no PR/remote CI or merge is claimed. This research result does not mark FEAT-041, FEAT-031, FEAT-033 or FEAT-042 complete."
+
+  - id: FEAT-041
+    title: "Integrate reviewed structure-aware semantic chunking"
+    status: queued
+    priority: high
+    depends_on:
+      - FEAT-007
+      - FEAT-030
+      - FEAT-040
+    scope:
+      - "Integrate FEAT-040's reviewed method into company ingestion and the combined batch, using structural blocks first and semantic boundaries within eligible narrative blocks."
+      - "Retain headings, table header/unit relationships, transcript speakers and source-span locations with versioned immutable chunk derivations and real-tokenizer budgets."
+      - "Record boundary embedding identities, thresholds, tokenizers and processing settings, preserving the existing plain/current chunking baseline as an independently selectable variant."
+    non_goals:
+      - "Generating contextual descriptions, retrieving/reranking evidence, changing aggregation weights or implementing durable scoring jobs."
+      - "Rewriting reviewed raw/cleaned corpus files, changing source membership or overwriting historical chunk/score/prediction records."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Standalone company ingestion and RunBatch use the same explicitly selected versioned chunker, with heading/paragraph, financial-table and speaker/Q&A boundaries governed by the reviewed policy and traceable source locations."
+      - id: AC-2
+        description: "Chunks obey the smaller of the configured embedding-input and 2,000-scoring-token limits including required metadata; oversized tables preserve row/header relationships under a documented split or explicit failure, and embedding similarity never merges noncontiguous source spans."
+      - id: AC-3
+        description: "Replaying identical source, cached boundary embeddings and configuration produces identical ordered chunk identities; model/configuration changes create new derivations and cannot silently reuse incompatible vectors."
+      - id: AC-4
+        description: "Historical chunks/scores/predictions and source artifacts remain addressable, the existing baseline remains runnable, and candidate aggregation/retrieval is restricted to its selected processing variant rather than mixing old and new chunks."
+    architecture:
+      layers:
+        - domain
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - embeddings
+        - document_sources
+        - repositories
+        - vector_store
+    research_decisions:
+      - "decisions/0021-structure-aware-contextual-retrieval.md#production-chunking"
+      - "decisions/0017-operational-history-and-source-derivations.md"
+      - "decisions/0020-on-demand-company-ingestion-and-embedding-reuse.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "Queued behind the empirical method selection, not a preselection of Chonkie or Docling. Pin selected code/dependency versions and actual boundary/embedding/scoring tokenizers in the FEAT-040 delivery record."
+      - "Changing chunk boundaries can change downstream scores; comparison isolates that processing variant while retaining the approved aggregation equation. Original-byte and frozen-selection identities are not changed."
+
+  - id: FEAT-042
+    title: "Evaluate contextual retrieval and evidence quality"
+    status: queued
+    priority: high
+    depends_on:
+      - FEAT-031
+      - FEAT-033
+      - FEAT-040
+      - FEAT-041
+    scope:
+      - "Build a development-only, source-linked retrieval benchmark and compare baseline, improved chunking, chunk-specific contextualization and reranking as separately identified ablations."
+      - "Measure retrieval coverage/relevance, redundancy, contextual factuality, latency and model/token cost; have an agent inspect both successful and failed results with citations."
+      - "Freeze tuning and confirmation sets before final comparison and publish a reproducible recommendation, including regressions and cases where the baseline wins."
+    non_goals:
+      - "Claiming market predictive performance, tuning on held-out publications/prices or replacing FEAT-016's final thesis evaluation."
+      - "Using generated answers or an LLM judge as the sole relevance ground truth, or changing the scoring subset through display-only retrieval."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A versioned set of at least 24 financial retrieval questions/objectives from publications before 2024-08-28 spans all six companies and four source types, with disjoint tuning/confirmation source documents and source-span relevance annotations reviewed before inspecting candidate rankings."
+      - id: AC-2
+        description: "Identical eligible sources, queries and fixed context budgets compare current chunks/plain vectors, reviewed chunks/plain vectors, reviewed chunks/contextual vectors and contextual vectors plus reranking; chunk-independent source-span recall and ranked relevance are reported at predeclared candidate/display limits."
+      - id: AC-3
+        description: "Reports include redundancy, unsupported context claims, positive/negative evidence coverage, fallback behavior, latency and model/token work; source-linked agent findings are accompanied by automated eligibility/lineage checks and explicit annotation uncertainty."
+      - id: AC-4
+        description: "Artifacts retain hashes, versions, model/tokenizer identities, ranking inputs/outputs and a frozen confirmation configuration; results do not silently promote a weak method or overwrite baseline/frozen inputs, and display-only reranking is verified not to change same-run sentiment values."
+    architecture:
+      layers:
+        - documentation
+        - application
+        - adapters
+      ports:
+        - document_sources
+        - embeddings
+        - llm
+        - vector_store
+        - evidence_reranker
+        - repositories
+    research_decisions:
+      - "decisions/0021-structure-aware-contextual-retrieval.md#retrieval-evaluation"
+      - "docs/THESIS_DECISIONS.md#evaluation"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "Chunk boundaries differ across variants, so exact chunk-ID matching alone is not a valid shared relevance label; map retrieval results back to independently annotated source spans."
+      - "The confirmation set is development-only and is distinct from tuning inputs, including FEAT-040's tuning documents. Method selection and future held-out market evaluation remain separately recorded activities."

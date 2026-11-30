@@ -8,6 +8,17 @@ are integration checkpoints, not a requirement to keep both engineers busy.
 
 ## Recommended sequence
 
+**2026-11-30 RAG revision:** the historical estimates and readiness statements
+below describe the October audit baseline. For new RAG work, follow
+[decision 0021](../decisions/0021-structure-aware-contextual-retrieval.md):
+FEAT-040 cached-document comparison/agent refinement → FEAT-041 reviewed chunking
+integration → revised FEAT-031 chunk-specific contextual indexing/scoring →
+revised FEAT-033 objective-based evidence retrieval/reranking → FEAT-042
+development retrieval evaluation. FEAT-033 is back in `proposed` pending its
+concrete model/policy readiness review. The old shared-document-summary and
+parallel FEAT-033 ordering below are superseded by this sequence. The registry
+is authoritative for current dependencies; these estimates do not select work.
+
 | Phase | Engineer A | Engineer B | Rough effort per feature | Reason |
 |---|---|---|---|---|
 | 0 | FEAT-038: chronological history/latest-run correctness | Confirm Cyfronet access, protocol and model capabilities | 038: 1–2 engineer-days | Merge the chronology contract before more changes to scoring, predictions and repositories. Cyfronet discovery is preparation, not a completed implementation. |

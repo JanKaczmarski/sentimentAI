@@ -24,6 +24,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "black>=26.10.1,<27",
+    "chonkie==1.7.0",
     "isort>=5.13,<7",
     "mypy>=1.15,<2",
     "pip-audit>=2.7,<3",
