@@ -10,6 +10,16 @@ This record fixes the initial processing and scoring configuration before
 held-out evaluation. It satisfies `FEAT-004` and applies to the rebuilt thesis
 pipeline, not the legacy `poc/` implementation.
 
+**2026-11-30 amendment:** [decision 0021](0021-structure-aware-contextual-retrieval.md)
+supersedes the shared-document-summary proposal below with chunk-specific
+descriptions for indexing and scoring, and adds a reviewed structure-aware
+semantic chunking variant. The original three-sentence/plain configuration is
+retained as the baseline. Its historical specification below is not evidence that
+either contextual workflow has been implemented. Decision 0021 also governs
+same-document input selection, contextual embedding limits and display-only
+retrieval; the older importance/retrieval ordering below does not authorize
+retrieval-selected scoring inputs.
+
 ## Cleaning Configuration
 
 - Raw source content is immutable and is always retained.

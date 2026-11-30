@@ -110,6 +110,19 @@ Better view:
 10. Persist the result with source evidence, configuration, and experiment run ID.
 11. Evaluate the result against future benchmark-adjusted market returns.
 
+### Approved RAG Refinement
+
+[Decision 0021](../decisions/0021-structure-aware-contextual-retrieval.md)
+specifies the pending refinement: compare structure-aware semantic chunkers on
+cached financial sources with agent-inspected output review (FEAT-040), integrate
+the reviewed method (FEAT-041), generate separate chunk-specific descriptions for
+contextual indexing/scoring (FEAT-031), retrieve and cross-encoder-rerank displayed
+evidence against a financial objective (FEAT-033), and evaluate the variants
+independently (FEAT-042). Retrieval ranks displayed evidence; full-window scoring
+and deterministic personalization remain the underlying calculation. This is
+approved target work, not a claim that the current runtime implements retrieval
+or contextualization.
+
 ## Core Contracts
 
 ### Sentiment
