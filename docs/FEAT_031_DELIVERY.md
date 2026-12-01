@@ -134,6 +134,8 @@ data boundary, responses are schema-validated, SQL values are parameterized and
 artifacts use SHA-256 identities/checksums. TLS verification is unchanged.
 
 Local branch: `feat/031-chunk-contextualization`. The initial GitHub API HTTP 401
-was resolved before the author-requested publication. Authenticated access is
-verified; publication targets `develop`. PR and exact-head remote CI evidence are
-recorded after publication. Merge remains subject to explicit human approval.
+was resolved before the author-requested publication. Published in
+[PR #63](https://github.com/JanKaczmarski/sentimentAI/pull/63), targeting `develop`;
+the feature is `in_review`. Implementation commit `5b96282` contains the scoped
+delivery. Exact-head remote CI is checked after the review-status commit and
+reported on the PR. Merge remains subject to explicit human approval.

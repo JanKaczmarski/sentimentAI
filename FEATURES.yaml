@@ -2035,7 +2035,7 @@ features:
 
   - id: FEAT-031
     title: "Contextualize individual chunks for indexing and scoring"
-    status: implemented
+    status: in_review
     priority: high
     depends_on:
       - FEAT-011
@@ -2115,6 +2115,7 @@ features:
       - "The synthetic real-provider smoke produced a 27-token description, below the requested 50-100-token target; description_target_met=false is retained rather than fabricating padding. This verifies orchestration/accounting, not thesis performance or empirical contextual factuality. See docs/FEAT_031_DELIVERY.md."
       - "Hosted scoring now requires its matching local chat tokenizer directory for full-request budgets in either RAG variant; installed Ollama Llama-3 is restored automatically. Existing provider clients are shared with context generation; no competing Groq/provider layer is introduced."
       - "Initial local delivery encountered GitHub API HTTP 401. The author subsequently authorized commit/push and PR creation; authenticated gh access is now verified and publication targets develop. Remote CI and review evidence are recorded after publication."
+      - "Published for human review in PR #63 targeting develop: https://github.com/JanKaczmarski/sentimentAI/pull/63. Implementation commit 5b96282 contains the scoped delivery; exact-head remote CI is checked after the review-status commit. Merge requires explicit human approval."
       - "2026-11-30 author-approved revision: per-chunk descriptions replace one shared document summary and participate in both indexing and scoring. Implementation follows FEAT-040's cached-document comparison and FEAT-041's versioned chunking integration."
       - "Pin concrete tokenizer/configuration identities before readiness; coordinate shared request limits and malformed-provider provenance with FEAT-023 rather than implementing a competing provider layer. A changed input representation is not compatible merely because vector dimension/model name matches."
       - "2026-10-19 audit: ScoreChunks never supplies the existing context argument and no document-summary generation workflow is present. Supporting an optional context string in LocalLlamaLLMScorer alone does not implement contextual RAG."
