@@ -2035,7 +2035,7 @@ features:
 
   - id: FEAT-031
     title: "Contextualize individual chunks for indexing and scoring"
-    status: queued
+    status: implemented
     priority: high
     depends_on:
       - FEAT-011
@@ -2065,8 +2065,10 @@ features:
         description: "Malformed context/scoring responses and provider failures are explicit and preserve available failure artifacts; controlled tests reject cross-document/future inputs and the review workflow records unsupported contextual claims rather than treating generated descriptions as source evidence."
     architecture:
       layers:
+        - domain
         - application
         - adapters
+        - bootstrap
       ports:
         - llm
         - embeddings
@@ -2076,6 +2078,7 @@ features:
       - "docs/THESIS_DECISIONS.md#rag-and-scoring"
       - "decisions/0003-processing-and-scoring-configuration.md"
       - "decisions/0021-structure-aware-contextual-retrieval.md"
+      - "decisions/0023-chunk-context-generation.md"
     verification:
       required_test_levels:
         - unit
@@ -2083,8 +2086,35 @@ features:
         - integration
       required_checks: *code_checks
     blocked_reason: null
-    completion_evidence: []
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_contextualize_chunks.py::test_context_is_passage_specific_separate_and_replayed_from_saved_artifact and tests/contract/ports/test_context.py verify one request per chunk, persisted request/output/configuration artifacts and first-success cache publication."
+          - "tests/integration/test_local_context.py::test_real_local_description_embedding_and_scoring_share_one_artifact passed with actual local Llama 3.1 and nomic models; description target deviations are recorded explicitly."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/integration/test_contextual_pipeline.py::test_contextual_pipeline_uses_same_saved_description_and_exposes_separate_evidence verifies contextual embedding input, identical score_chunk context and separate original API quotations/context fields."
+          - "tests/contract/ports/test_context.py covers contextual chunk, snapshot and prediction-evidence persistence in memory and real PostgreSQL, plus actual Qdrant-client payload round-trip."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_contextualize_chunks.py::test_changed_prompt_model_tokenizer_or_source_cannot_reuse_context_artifacts and the composed pipeline replay/variant-coexistence checks verify incompatible context/vector isolation."
+          - "tests/integration/test_contextual_pipeline.py::test_durable_contextual_pipeline_reuses_generation_after_repository_reconstruction passed against isolated PostgreSQL with the generator forbidden on replay; existing standard-path and populated-database upgrade regressions pass."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "tests/unit/bootstrap/test_context.py measures actual local Hugging Face chat templates, including user-only templates; tests/contract/ports/test_context_provider.py exercises full request limits and 500/300 completion caps through the actual OpenAI SDK."
+          - "Bounded-window, external structural-reference span-ledger and explicit target/embedding-overflow tests pass. Real local smoke measured 216 generation input tokens, matching Ollama's reported prompt count, and produced a 768-dimensional real vector."
+      - acceptance_criterion: AC-5
+        evidence:
+          - "Unit tests reject cross-document, future, invented-source-span, duplicate-field and malformed context inputs; provider contracts preserve malformed/incomplete scoring outputs and budget failures."
+          - "Composed failure tests link failed runs to immutable context artifacts. scripts/review_chunk_context.py exports development-only source-linked review packets; test_review_records_unsupported_claims_separately_from_original_evidence records invented period/magnitude claims separately from source quotations."
     implementation_notes:
+      - "2026-12-01 author explicitly selected implementation after approving one target chunk per request. Runtime identities come from the configured scoring model's actual tokenizer/chat template and embedding tokenizer; decision 0023 fixes input selection, caching, failure review and independent standard/contextual encoding."
+      - "Implemented on feat/031-chunk-contextualization from origin/develop b803f32. Append-only migration 0014 preserves historical records; contextual descriptions have distinct chunk/processing/vector identities. RAG_VARIANT=standard remains the default; contextual ingestion is synchronous pending FEAT-032."
+      - "TDD observed the missing workflow/repository import first. Integration checks subsequently caught missing API evidence translation and the old upgrade assertion's inability to accommodate additive columns; both are corrected while preserving original values."
+      - "Verification passed: black/isort checks, Ruff, mypy (107 source files), compileall, build, pip-audit (no known audited dependency vulnerabilities), governance, lock, Compose configuration and diff checks. Full suite with isolated PostgreSQL and real local context smoke: 476 passed, 22 skipped. Skips are optional external-cache/previous sealed-artifact/Qdrant-server checks and the memory-only branch of the explicitly durable test; real PostgreSQL and actual Qdrant-client local contracts executed."
+      - "The synthetic real-provider smoke produced a 27-token description, below the requested 50-100-token target; description_target_met=false is retained rather than fabricating padding. This verifies orchestration/accounting, not thesis performance or empirical contextual factuality. See docs/FEAT_031_DELIVERY.md."
+      - "Hosted scoring now requires its matching local chat tokenizer directory for full-request budgets in either RAG variant; installed Ollama Llama-3 is restored automatically. Existing provider clients are shared with context generation; no competing Groq/provider layer is introduced."
+      - "Initial local delivery encountered GitHub API HTTP 401. The author subsequently authorized commit/push and PR creation; authenticated gh access is now verified and publication targets develop. Remote CI and review evidence are recorded after publication."
       - "2026-11-30 author-approved revision: per-chunk descriptions replace one shared document summary and participate in both indexing and scoring. Implementation follows FEAT-040's cached-document comparison and FEAT-041's versioned chunking integration."
       - "Pin concrete tokenizer/configuration identities before readiness; coordinate shared request limits and malformed-provider provenance with FEAT-023 rather than implementing a competing provider layer. A changed input representation is not compatible merely because vector dimension/model name matches."
       - "2026-10-19 audit: ScoreChunks never supplies the existing context argument and no document-summary generation workflow is present. Supporting an optional context string in LocalLlamaLLMScorer alone does not implement contextual RAG."
@@ -2591,7 +2621,7 @@ features:
 
   - id: FEAT-041
     title: "Integrate reviewed structure-aware semantic chunking"
-    status: implemented
+    status: complete
     priority: high
     depends_on:
       - FEAT-007
@@ -2666,6 +2696,8 @@ features:
       - "2026-12-01 author clarification supersedes the earlier blocked disposition: deliver general-purpose best-effort refinement, accept the CRM word-per-line attribution limitation and AT&T explicit budget failure, and proceed without company-specific fixes or another confirmation cycle. Decision 0022 updates AC-1 and authorizes native-default promotion; historical findings remain unchanged."
       - "Default-promotion TDD: first observed the integration regression fail with processing-v2 when CHUNKING_VARIANT was absent, then promoted native in bootstrap, .env.example and Compose. The five runtime integration regressions pass, including explicit baseline replay and oversized-row failure diagnostics."
       - "Final local verification after author acceptance: 449 passed, 20 optional external-cache/Qdrant-server checks skipped, using isolated PostgreSQL and the unchanged sealed candidate-B artifacts. Black/isort, Ruff, mypy, compileall, build, pip-audit (no known vulnerabilities in audited dependencies), governance, lock, Compose configuration and diff checks pass. Native is the default; accepted limitations remain visible in docs/FEAT_041_DELIVERY.md."
+      - "Reconciled before author-selected FEAT-031: authenticated Git fetch confirms origin/develop includes PR #62 merge b803f32 and delivery c440cca. GitHub API returns HTTP 401, so no additional remote-CI claim is made by this reconciliation."
+      - "Authenticated publication follow-up confirms PR #62 is merged at b803f32c21a3cfa0d077a1d069dcf287a8accf8e and exact-head Project checks passed on c440cca39df9665022263cbd797e75d522f51e9c in CI run 46728469173."
 
   - id: FEAT-042
     title: "Evaluate contextual retrieval and evidence quality"

@@ -438,6 +438,8 @@ def _prediction_response(prediction: Prediction) -> PredictionResponse:
                 ),
                 importance_score=item.importance_score,
                 excerpt=item.excerpt,
+                context_id=item.context_id,
+                generated_context=item.generated_context,
             )
             for item in prediction.evidence
         ),

@@ -139,9 +139,10 @@ def test_populated_upgrade_preserves_pdf_identity_scores_and_chunk_lineage(tmp_p
             # Forward migrations may add audit identity columns. Every preexisting
             # value must still match exactly, including source IDs and excerpts.
             assert [{key: row[key] for key in evidence_before[0]} for row in evidence_after] == evidence_before
-            assert (
-                connection.execute("SELECT * FROM company_sentiment_snapshot_evidence").fetchall() == snapshots_before
-            )
+            snapshots_after = connection.execute("SELECT * FROM company_sentiment_snapshot_evidence").fetchall()
+            assert [{key: row[key] for key in snapshots_before[0]} for row in snapshots_after] == snapshots_before
+            assert all(row["context_id"] == row["generated_context"] == "" for row in snapshots_after)
+            assert all(row["context_id"] == row["generated_context"] == "" for row in evidence_after)
             unknown = connection.execute("SELECT * FROM source_documents WHERE document_id='unknown'").fetchone()
             assert unknown["source_raw_sha256"] is None
             assert unknown["raw_content_sha256"] == text_hash

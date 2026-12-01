@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from sentiment_system.application.ports.repositories import ExperimentProvenanceRepository, ExperimentRunRepository
+from sentiment_system.application.use_cases.contextualize_chunks import ContextualizationError
 from sentiment_system.application.use_cases.index_chunks import IndexChunks, IndexingResult
 from sentiment_system.application.use_cases.ingest_documents import IngestDocuments, IngestionResult, source_lineage
 from sentiment_system.application.use_cases.reviewed_chunking import ChunkingError
@@ -155,5 +156,7 @@ class IngestCompanyDocuments:
             config.update(failed_stage=active_stage, error_type=type(error).__name__)
             if isinstance(error, ChunkingError):
                 config["processing_failure"] = error.details
+            if isinstance(error, ContextualizationError):
+                config["context_failure"] = error.details
             persist("failed")
             raise IngestionExecutionError(run_id) from error

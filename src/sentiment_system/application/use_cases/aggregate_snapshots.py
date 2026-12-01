@@ -100,6 +100,8 @@ def _aggregate(
                 sentiment=score_record.sentiment,
                 importance_score=score_record.importance_score,
                 excerpt=chunk.content,
+                context_id=chunk.context_id,
+                generated_context=chunk.generated_context,
             )
         )
 

@@ -179,6 +179,8 @@ def test_cyfronet_defaults_to_documented_https_endpoint_and_builds_adapter(monke
         "model_name": "remote-test-model",
         "base_url": "https://llmlab.plgrid.pl/api/v1",
         "api_key": "test-only-remote-token",
+        "provider": "cyfronet",
+        "budget": None,
     }
 
 

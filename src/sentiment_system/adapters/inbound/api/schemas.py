@@ -170,6 +170,8 @@ class PredictionEvidenceResponse(ApiSchema):
     sentiment: SentimentResponse
     importance_score: float
     excerpt: str
+    context_id: str = ""
+    generated_context: str = ""
 
 
 class PredictionResponse(ApiSchema):

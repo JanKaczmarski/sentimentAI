@@ -6,6 +6,7 @@ from typing import Protocol, runtime_checkable
 from sentiment_system.application.ports.embeddings import Embedding
 from sentiment_system.domain.accounts import UserAccount
 from sentiment_system.domain.chunking import ChunkDerivation
+from sentiment_system.domain.context import ContextArtifact
 from sentiment_system.domain.documents import DocumentChunk, SourceDocument
 from sentiment_system.domain.evaluation import EvaluationReport
 from sentiment_system.domain.investment_thesis import InvestmentThesis
@@ -56,6 +57,18 @@ class ChunkDerivationRepository(Protocol):
     def get_embedding(self, cache_key: str) -> Embedding | None: ...
 
     def save_embedding(self, cache_key: str, embedding: Embedding) -> None: ...
+
+
+class ContextRepository(Protocol):
+    """Append-only attempts; first completed result per cache key is canonical."""
+
+    def save(self, artifact: ContextArtifact) -> ContextArtifact: ...
+
+    def get(self, artifact_id: str) -> ContextArtifact | None: ...
+
+    def get_cached(self, cache_key: str) -> ContextArtifact | None: ...
+
+    def list_for_chunk(self, chunk_id: str) -> tuple[ContextArtifact, ...]: ...
 
 
 @runtime_checkable

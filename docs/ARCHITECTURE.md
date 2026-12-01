@@ -119,9 +119,14 @@ the reviewed method (FEAT-041), generate separate chunk-specific descriptions fo
 contextual indexing/scoring (FEAT-031), retrieve and cross-encoder-rerank displayed
 evidence against a financial objective (FEAT-033), and evaluate the variants
 independently (FEAT-042). Retrieval ranks displayed evidence; full-window scoring
-and deterministic personalization remain the underlying calculation. This is
-approved target work, not a claim that the current runtime implements retrieval
-or contextualization.
+and deterministic personalization remain the underlying calculation. Display-only
+retrieval and its empirical evaluation remain target work.
+
+FEAT-031 now provides the explicit `RAG_VARIANT=contextual` ingestion/indexing/
+scoring path described in [its delivery record](FEAT_031_DELIVERY.md), retaining
+plain operation as a separate variant. Evidence exposes generated context apart
+from source quotations. Retrieval/reranking and empirical context-quality
+evaluation remain their separate features.
 
 ## Core Contracts
 

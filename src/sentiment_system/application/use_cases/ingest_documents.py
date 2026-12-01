@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 
 from sentiment_system.application.ports.document_sources import DocumentSource
 from sentiment_system.application.ports.repositories import ChunkRepository, DocumentRepository
+from sentiment_system.application.use_cases.contextualize_chunks import ContextualizeChunks
 from sentiment_system.application.use_cases.reviewed_chunking import StructureAwareChunker
 from sentiment_system.application.use_cases.sec_content import (
     SEC_PARSER_VERSION,
@@ -70,6 +71,7 @@ class IngestDocuments:
         processing_config_version: str,
         token_counter: TokenCounter,
         chunker: StructureAwareChunker | None = None,
+        contextualizer: ContextualizeChunks | None = None,
     ) -> None:
         if not processing_config_version.strip():
             raise ValueError("processing_config_version is required")
@@ -77,12 +79,14 @@ class IngestDocuments:
         self._document_repository = document_repository
         self._chunk_repository = chunk_repository
         self._chunker = chunker
+        self._contextualizer = contextualizer
         self._baseline_config_version = processing_config_version
         self._token_counter = token_counter
 
     @property
     def _processing_config_version(self) -> str:
-        return self._chunker.processing_config_version if self._chunker else self._baseline_config_version
+        base = self._chunker.processing_config_version if self._chunker else self._baseline_config_version
+        return self._contextualizer.processing_version(base) if self._contextualizer else base
 
     @property
     def processing_configuration(self) -> dict[str, object]:
@@ -92,6 +96,9 @@ class IngestDocuments:
                 self._chunker.configuration
                 if self._chunker
                 else {"variant": "baseline", "policy_version": self._baseline_config_version}
+            ),
+            "contextualization": (
+                self._contextualizer.configuration if self._contextualizer else {"variant": "standard"}
             ),
         }
 
@@ -119,7 +126,7 @@ class IngestDocuments:
                     if self._chunker
                     else _chunk_document(
                         document,
-                        processing_config_version=self._processing_config_version,
+                        processing_config_version=self._baseline_config_version,
                         token_counter=self._token_counter,
                     )
                 )
@@ -127,6 +134,9 @@ class IngestDocuments:
                 else ()
             )
             stored_chunks = tuple(self._chunk_repository.save(chunk) for chunk in document_chunks)
+            if self._contextualizer:
+                contextual_chunks = self._contextualizer.execute(document, stored_chunks, as_of=published_before)
+                stored_chunks = tuple(self._chunk_repository.save(chunk) for chunk in contextual_chunks)
             chunks.extend(stored_chunks)
             documents.append(document)
             source_documents.append(source_document)
