@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from sentiment_system.adapters.outbound.persistence.in_memory import (
+    InMemoryChunkDerivationRepository,
     InMemoryChunkRepository,
     InMemoryChunkScoreRepository,
     InMemoryDocumentRepository,
@@ -18,6 +19,7 @@ from sentiment_system.adapters.outbound.persistence.in_memory import (
     InMemoryUserAccountRepository,
 )
 from sentiment_system.adapters.outbound.persistence.postgres import (
+    PostgresChunkDerivationRepository,
     PostgresChunkRepository,
     PostgresChunkScoreRepository,
     PostgresDatabase,
@@ -37,6 +39,7 @@ from sentiment_system.adapters.outbound.vector.qdrant import QdrantVectorStore
 from sentiment_system.application.ports.document_sources import DocumentSource
 from sentiment_system.application.ports.embeddings import EmbeddingProvider
 from sentiment_system.application.ports.repositories import (
+    ChunkDerivationRepository,
     ChunkRepository,
     ChunkScoreRepository,
     DocumentRepository,
@@ -61,6 +64,7 @@ from sentiment_system.application.use_cases.manage_investment_theses import Mana
 from sentiment_system.application.use_cases.run_batch import RunBatch
 from sentiment_system.application.use_cases.score_chunks import ScoreChunks
 from sentiment_system.application.use_cases.synchronize_chunk_exclusions import SynchronizeChunkExclusions
+from sentiment_system.bootstrap.chunking import build_chunker
 from sentiment_system.bootstrap.config import (
     EmbeddingConfig,
     LLMConfig,
@@ -98,6 +102,7 @@ class ApplicationContainer:
     ingest_fixture_communication: IngestFixtureCommunication | None = None
     run_batch: RunBatch | None = None
     ingest_company_documents: IngestCompanyDocuments | None = None
+    chunk_derivation_repository: ChunkDerivationRepository | None = None
 
 
 _POC_DOCUMENTS = (
@@ -123,6 +128,7 @@ def build_container() -> ApplicationContainer:
     investment_thesis_repository: InvestmentThesisRepository = InMemoryInvestmentThesisRepository()
     document_repository: DocumentRepository = InMemoryDocumentRepository()
     chunk_repository: ChunkRepository = InMemoryChunkRepository()
+    chunk_derivation_repository: ChunkDerivationRepository = InMemoryChunkDerivationRepository()
     experiment_run_repository: ExperimentRunRepository = InMemoryExperimentRunRepository()
     chunk_score_repository: ChunkScoreRepository = InMemoryChunkScoreRepository(runs=experiment_run_repository)
     snapshot_repository: SnapshotRepository = InMemorySnapshotRepository()
@@ -156,12 +162,18 @@ def build_container() -> ApplicationContainer:
         investment_thesis_repository = PostgresInvestmentThesisRepository(research_database)
         document_repository = PostgresDocumentRepository(research_database)
         chunk_repository = PostgresChunkRepository(research_database)
+        chunk_derivation_repository = PostgresChunkDerivationRepository(research_database)
         chunk_score_repository = PostgresChunkScoreRepository(research_database)
         snapshot_repository = PostgresSnapshotRepository(research_database)
         experiment_run_repository = PostgresExperimentRunRepository(research_database)
         provenance_repository = PostgresProvenanceRepository(research_database)
         prediction_repository = PostgresPredictionRepository(research_database)
         evaluation_report_repository = PostgresEvaluationReportRepository(research_database)
+    chunker = build_chunker(embedding_config, llm_config, embedding_provider, chunk_derivation_repository)
+    if chunker:
+        embedding_configuration.update(
+            encoding_version="source-structure-verbatim-v1",
+        )
     vector_store: VectorStore = InMemoryVectorStore()
     index_chunks = IndexChunks(
         document_repository,
@@ -170,6 +182,7 @@ def build_container() -> ApplicationContainer:
         scores=chunk_score_repository,
         runs=experiment_run_repository,
         embedding_configuration=embedding_configuration,
+        processing_configuration=(lambda: chunker.configuration) if chunker else None,
     )
     if qdrant_url:
         vector_store = QdrantVectorStore(
@@ -183,6 +196,7 @@ def build_container() -> ApplicationContainer:
             scores=chunk_score_repository,
             runs=experiment_run_repository,
             embedding_configuration=embedding_configuration,
+            processing_configuration=(lambda: chunker.configuration) if chunker else None,
         )
     ingest_documents = IngestDocuments(
         document_source,
@@ -190,6 +204,7 @@ def build_container() -> ApplicationContainer:
         chunk_repository,
         processing_config_version="processing-v2",
         token_counter=lambda value: len(value.split()),
+        chunker=chunker,
     )
     frozen_ingestion = None
     frozen_manifest: dict[str, object] = {}
@@ -202,6 +217,7 @@ def build_container() -> ApplicationContainer:
             chunk_repository,
             processing_config_version="processing-v2",
             token_counter=lambda value: len(value.split()),
+            chunker=chunker,
         )
         frozen_manifest = {
             "source_manifest_version": FINAL_CORPUS_VERSION,
@@ -214,6 +230,7 @@ def build_container() -> ApplicationContainer:
         experiment_run_repository,
         provider=llm_config.backend,
         model_name=scoring_model,
+        input_version="selected-processing-variant" if chunker else "processing-v2",
     )
     aggregate_snapshots = AggregateSnapshots(
         document_repository,
@@ -232,6 +249,7 @@ def build_container() -> ApplicationContainer:
         research_database=research_database,
         document_repository=document_repository,
         chunk_repository=chunk_repository,
+        chunk_derivation_repository=chunk_derivation_repository,
         chunk_score_repository=chunk_score_repository,
         snapshot_repository=snapshot_repository,
         experiment_run_repository=experiment_run_repository,

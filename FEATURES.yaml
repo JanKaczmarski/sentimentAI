@@ -2520,7 +2520,7 @@ features:
 
   - id: FEAT-040
     title: "Compare and refine chunking on cached financial documents"
-    status: implemented
+    status: complete
     priority: high
     depends_on:
       - FEAT-015
@@ -2587,10 +2587,11 @@ features:
       - "Verification passed: black/isort checks, ruff, mypy, compileall, build, pip-audit (no known vulnerabilities), governance, lock and diff checks. Full suite with real artifact verification: 399 passed, 40 existing optional infrastructure/external-corpus cases skipped. No production ingestion, API, database or Qdrant behavior changed."
       - "Local model metadata supplied its actual GGUF tokenizer after an HF certificate-verification failure; no certificate bypass was used. Complete experiment artifacts occupy about 1.64 GB, largely reusable real vectors. Hash-sealing required a longer explicit command timeout; it completed successfully."
       - "Application implementation and source-linked findings report are delivered separately from the external experiment bundle, which remains local pending publication instructions; no PR/remote CI or merge is claimed. This research result does not mark FEAT-041, FEAT-031, FEAT-033 or FEAT-042 complete."
+      - "Reconciled on author request before FEAT-041: fetched origin/develop e855b7d19b6246b9c9f683b84076c46a5f2eefdd is the merge of PR #61 and contains delivery commit 215859b. GitHub API authentication remains unavailable; merge ancestry was verified through authenticated Git transport."
 
   - id: FEAT-041
     title: "Integrate reviewed structure-aware semantic chunking"
-    status: queued
+    status: blocked
     priority: high
     depends_on:
       - FEAT-007
@@ -2633,11 +2634,17 @@ features:
         - contract
         - integration
       required_checks: *code_checks
-    blocked_reason: null
+    blocked_reason: "Candidate B failed independent semantic confirmation: CRM FY2024 Q1's word-per-line cleaned transcript recognizes only Operator, losing actual speaker turns; AT&T 2024 10-K fails on a row plus retained header context exceeding the token budget (384304:384445). Preserve both confirmation sets and obtain direction before another parser/review cycle; baseline remains default."
     completion_evidence: []
     implementation_notes:
       - "Queued behind the empirical method selection, not a preselection of Chonkie or Docling. Pin selected code/dependency versions and actual boundary/embedding/scoring tokenizers in the FEAT-040 delivery record."
       - "Changing chunk boundaries can change downstream scores; comparison isolates that processing variant while retaining the approved aggregation equation. Original-byte and frozen-selection identities are not changed."
+      - "Author selected FEAT-041 explicitly after prerequisite PR #61 merged. Approved default after review: source structure plus native semantic boundaries; retain baseline and structure-only. Omit only high-confidence page furniture from model inputs, preserving immutable text and a complete span ledger."
+      - "Delivered a tested candidate, not an accepted production replacement: immutable structural provenance and span ledgers, migration 0013, checksum-verified boundary-vector cache, real GGUF/local-file tokenizers, common ingestion selection, metadata-aware indexing/scoring, vector variant filters, and mixed-run aggregation rejection."
+      - "Source-linked candidate A passed all 48 prior-source regressions but its fresh 12-source confirmation exposed CRM PRESENTATION: roster-state and Disney Hotstar ARPU. false-speaker failures. Both are retained in immutable external feat041-production-v1 artifacts; no retrospective confirmation success is claimed."
+      - "Before correcting candidate A, selected feat041-production-v2 with explicit unseen-stratum availability, 60 prior sources as regressions, and 12 disjoint development-only confirmation sources across all six companies/four types. Policy structure-native-v2 fixes colon sections/acronym names. All 60 regressions pass; final confirmation has 11 successful mechanical exports, one explicit budget failure, and a material CRM attribution failure. No third candidate or held-out tuning."
+      - "Native and structure are opt-in experiments while blocked. Baseline default is retained because the author approved native promotion only after review. docs/FEAT_041_DELIVERY.md records partial acceptance evidence, exact failures, artifacts, tests and follow-up."
+      - "Functional verification: 449 passed, 20 optional external-cache/Qdrant-server checks skipped, using isolated PostgreSQL and offline verification of actual candidate-B artifacts. Formatting, lint, mypy, compilation, build, audit, governance, lock and diff checks pass. These results do not override the failed semantic acceptance gate or satisfy AC-1."
 
   - id: FEAT-042
     title: "Evaluate contextual retrieval and evidence quality"

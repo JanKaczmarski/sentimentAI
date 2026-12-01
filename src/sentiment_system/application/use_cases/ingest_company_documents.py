@@ -8,6 +8,7 @@ from uuid import uuid4
 from sentiment_system.application.ports.repositories import ExperimentProvenanceRepository, ExperimentRunRepository
 from sentiment_system.application.use_cases.index_chunks import IndexChunks, IndexingResult
 from sentiment_system.application.use_cases.ingest_documents import IngestDocuments, IngestionResult, source_lineage
+from sentiment_system.application.use_cases.reviewed_chunking import ChunkingError
 from sentiment_system.application.use_cases.run_batch import SourceScope
 from sentiment_system.domain.companies import APPROVED_COMPANY_REGISTRY
 from sentiment_system.domain.predictions import ExperimentProvenance, ExperimentRun
@@ -77,7 +78,6 @@ class IngestCompanyDocuments:
             "input_source": self._input_source,
             "publication_rule": "published_at < as_of",
             "embedding": self._embedding_configuration,
-            "embedding_fingerprint": self._indexing.embedding_fingerprint,
             **(self._frozen_manifest if source_scope == "frozen" else {}),
         }
         counts = dict(
@@ -133,6 +133,8 @@ class IngestCompanyDocuments:
             service = self._frozen_ingestion if source_scope == "frozen" else self._ingestion
             if service is None:
                 raise ValueError("frozen corpus is not configured")
+            config.update(service.processing_configuration)
+            config["embedding_fingerprint"] = self._indexing.embedding_fingerprint
             return service.run(company=ticker, published_before=as_of, on_document=record_document)
 
         try:
@@ -151,5 +153,7 @@ class IngestCompanyDocuments:
                 "completed_at": self._now().isoformat(),
             }
             config.update(failed_stage=active_stage, error_type=type(error).__name__)
+            if isinstance(error, ChunkingError):
+                config["processing_failure"] = error.details
             persist("failed")
             raise IngestionExecutionError(run_id) from error

@@ -95,6 +95,29 @@ embedded/reused chunk counts with a fresh audit run, and avoids repeat embedding
 calls for compatible points. See the
 [standalone ingestion workflow](docs/LOCAL_CACHED_CORPUS_RUNBOOK.md#prepare-one-company-without-scoring).
 
+### Reviewed chunking
+
+FEAT-041 is **blocked on semantic confirmation**. `CHUNKING_VARIANT=baseline`
+remains the default historical `processing-v2` three-sentence implementation.
+Explicit `native` selects the source-structure-first experimental candidate with
+native semantic boundaries; `structure` disables semantic boundary embeddings.
+The requested native-default promotion awaits passing independent confirmation.
+Both company ingestion and batch runs use the same selection. Source excerpts,
+structural references, omitted-page-noise spans, tokenizer/model identities and
+processing fingerprints are persisted without replacing historical evidence.
+
+The reviewed variants count complete excerpt-plus-structural-context inputs
+against both real model tokenizers (512 embedding tokens by default and at most
+2,000 scoring tokens). Installed Ollama BERT/WordPiece and Llama-3 tokenizers are
+restored from GGUF metadata. For Cyfronet or another scoring tokenizer, configure
+`CHUNKING_SCORING_TOKENIZER` with the exact model's local `tokenizer.json`; in
+Compose this must be available under the `/data` mount. Missing/unsupported
+tokenizers fail the audited ingestion attempt, without estimating token counts.
+Baseline replay retains its historical behavior, including whitespace counting.
+
+See [FEAT-041 delivery](docs/FEAT_041_DELIVERY.md) for migration, review evidence,
+configuration and reproducible verification.
+
 The data repository contains raw source snapshots, market-price inputs, CIK
 metadata, and acquisition manifests. Do not commit credentials or private
 documents there.
