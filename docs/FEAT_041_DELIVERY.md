@@ -1,19 +1,32 @@
-# FEAT-041: Structure-Aware Chunking Candidate
+# FEAT-041: Structure-Aware Chunking
 
-## Status: blocked after independent confirmation
+## Current acceptance: author-approved best-effort refinement
 
-The integration candidate is available on `feat/041-structure-aware-chunking`.
-It is **not an accepted production replacement**. The requested native-default
-promotion was conditional on review; the runtime and example configuration retain
-`CHUNKING_VARIANT=baseline` because candidate B still has a material attribution
-failure. `native` and `structure` are explicitly selectable experiments.
+**Lifecycle:** implemented and locally verified; PR/remote-CI/human-review handoff
+is separate from merge approval and integration into `develop`.
+
+The integration is available on `feat/041-structure-aware-chunking`. Following
+checkpoint `346a5e4`, the author clarified that this feature is a modest,
+general-purpose refinement and accepted occasional parsing mistakes, including
+the two outstanding CRM/AT&T cases, as documented limitations. The author then
+explicitly instructed implementation to continue.
+
+[Decision 0022](../decisions/0022-best-effort-chunking-acceptance.md) supersedes
+the earlier blocked disposition and additional parser/review-cycle requirement
+for these two cases. Native is now the runtime, example-environment and Compose
+default; `baseline` and `structure` remain explicitly selectable. No parser,
+tokenizer, model, threshold, derivation identity or sealed research artifact is
+changed by this default promotion.
+
+The original empirical results below are retained: acceptance of limitations
+does not turn a failed structural witness into a successful recognition result.
 
 The prerequisite was reconciled against fetched `origin/develop` merge
 `e855b7d19b6246b9c9f683b84076c46a5f2eefdd` (PR #61, containing FEAT-040 commit
 `215859b`). The feature branch starts from that merge. Unrelated local browser
 exports and `docs/thesis/` are excluded from this delivery.
 
-## Implemented candidate
+## Implemented behavior
 
 - Shared chunker selection in standalone company ingestion and `RunBatch`, for
   operational and frozen scopes. Run provenance records the selected configuration.
@@ -55,9 +68,9 @@ preserved. Runtime migration applies this additive schema even when baseline is
 selected; it does not rebuild or delete a database or Qdrant collection.
 
 ```bash
-CHUNKING_VARIANT=baseline  # default while blocked
-# Explicit experiments:
-CHUNKING_VARIANT=native
+CHUNKING_VARIANT=native  # default: accepted general-purpose best-effort refinement
+# Selectable comparators:
+# CHUNKING_VARIANT=baseline
 # or CHUNKING_VARIANT=structure
 CHUNKING_EMBEDDING_LIMIT=512
 ```
@@ -69,7 +82,7 @@ must be reachable through the read-only `/data` mount. Missing/unsupported
 tokenizers fail the audited attempt. Model metadata loads on an explicit attempt,
 not while importing the ASGI module. Fake accounting is restricted to fake models.
 
-## Research review and stop condition
+## Research review history
 
 All review inputs are existing immutable development publications before
 2024-08-28. No prices, sentiment outputs, held-out sources, corpus membership or
@@ -122,7 +135,9 @@ All twelve confirmation attempts remain recorded:
 
 The complete 12-source bounded packet and authored findings were inspected. No
 post-confirmation parser correction, new threshold, or third candidate follows.
-The default rollback is a rollout guard, not a change to the frozen chunker.
+At checkpoint `346a5e4`, baseline was retained as a rollout guard. The subsequent
+author acceptance in decision 0022 authorizes changing that default while keeping
+the frozen chunker and findings intact.
 
 The bundles remain local in the external data repository pending publication;
 application commits/pushes do not publish those research artifacts.
@@ -132,14 +147,14 @@ Candidate B's sealed inventory SHA-256 is
 candidate-A vectors; both sealed bundles and the original FEAT-040 model/vector
 artifacts are retained for replay.
 
-## Partial acceptance evidence
+## Acceptance evidence under decision 0022
 
-| Criterion | Evidence and remaining gap |
+| Criterion | Evidence and accepted limitations |
 |---|---|
-| AC-1: shared versioned structural chunking | `tests/integration/test_reviewed_chunking.py` verifies shared selection, baseline independence, run provenance and original evidence. **Not satisfied for all reviewed formats:** word-per-line CRM loses speaker turns. |
-| AC-2: budgets, tables, contiguous source spans | `tests/unit/application/test_reviewed_chunking.py` tests independent tokenizers, complete rendered-input limits, table continuations, source coverage and explicit unsplittable-row failure. Real exports independently recount inputs. The AT&T failure is preserved for the next header-policy review. |
+| AC-1: shared versioned best-effort structural chunking | `tests/integration/test_reviewed_chunking.py` verifies shared selection, native default, baseline independence, run provenance and original evidence. General heading/table/speaker/Q&A regressions are in `tests/unit/application/test_reviewed_chunking.py`. The author explicitly accepts the word-per-line CRM recognition limitation; perfect recognition is not required by the clarified AC-1. |
+| AC-2: budgets, tables, contiguous source spans | `tests/unit/application/test_reviewed_chunking.py` tests independent tokenizers, complete rendered-input limits, table continuations, source coverage and explicit unsplittable-row failure. Real exports independently recount inputs. The accepted AT&T failure exercises AC-2's explicit-failure option; diagnostics remain persisted and can fail the encompassing attempt. |
 | AC-3: determinism and compatibility | Unit replay tests, immutable repository/vector contracts and PostgreSQL restart/cache checksum tests. Real model/tokenizer identities and frozen source-module hashes accompany exported IDs. |
-| AC-4: historical evidence and isolation | Existing populated-database upgrade tests, new metadata/ledger contracts, Qdrant variant filtering before top-k, mixed-run aggregation rejection and baseline-default regression. |
+| AC-4: historical evidence and isolation | Existing populated-database upgrade tests, new metadata/ledger contracts, Qdrant variant filtering before top-k, mixed-run aggregation rejection and independent baseline replay alongside the native-default regression. |
 
 TDD first observed the missing production boundary, then passing core behavior,
 and separately reproduced real-review empty-row/role, layout, continuation and
@@ -173,19 +188,33 @@ CHUNKING_PRODUCTION_BUNDLE=../sentimentAI-data/data/extraction_reviews/feat041-p
 - The restored real Llama tokenizer matched server raw-prompt counts on three
   financial probes: 13/13, 19/19 and 17/17. The nomic tokenizer identity matches
   FEAT-040's measured WordPiece artifact, including special tokens.
-- **The independent semantic acceptance gate failed.** Passing software tests
-  validate the implemented contracts and preservation of failed review evidence;
-  they do not certify the candidate or complete AC-1.
+- **Historical semantic review findings remain failures.** The author's decision
+  0022 accepts these particular limitations and clarifies AC-1 as best-effort
+  processing. Passing software tests verify the clarified contracts and evidence
+  preservation; they do not establish perfect recognition or financial usefulness.
 
-## Follow-up requiring direction
+## Default-promotion verification
 
-Approve another bounded parser/review cycle before further candidate changes.
-It must address word-per-line transcript structure without rewriting reviewed
-source text, inspect the AT&T header/row context policy, preserve both failed
-confirmation sets, and freeze a new independent development confirmation set.
-Native-default promotion remains contingent on that review passing.
+The existing runtime integration regression was changed to require the native
+default and original source provenance when `CHUNKING_VARIANT` is absent. It first
+failed because the runtime still returned `processing-v2`; the default was then
+changed to native. Existing tests retain explicit baseline replay and structured
+oversized-row failure behavior. The final verification results are recorded in
+the feature registry. The regression first failed with `processing-v2` and then
+passed with `structure-native-v2:native:*` and persisted source provenance.
 
-No feature-completion, remote-CI, PR approval or merge is claimed. Git transport
-works; the GitHub CLI currently returns HTTP 401, preventing PR inspection/creation.
+After default promotion, all required local gates passed again: **449 tests
+passed, 20 optional checks skipped**, including the unchanged real artifact
+verification and real PostgreSQL migration/history/cache checks. Formatting,
+lint, types, compilation, build, audit, governance, lock, diff and Compose-config
+checks passed. The declared limitations remain accepted under decision 0022;
+their historical outcomes are not reclassified as recognition successes.
+
+## Review handoff
+
+Local implementation and verification precede the feature's `implemented` state;
+remote CI, human review and explicit merge approval govern integration into
+`develop`. Git transport worked at the checkpoint; the GitHub CLI returned HTTP
+401 there. The final handoff reports current PR/provider availability.
 Code uses parameterized SQL, SHA-256 artifact fingerprints, exclusive review
 outputs, environment-only credentials and normal certificate verification.

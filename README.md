@@ -97,11 +97,12 @@ calls for compatible points. See the
 
 ### Reviewed chunking
 
-FEAT-041 is **blocked on semantic confirmation**. `CHUNKING_VARIANT=baseline`
-remains the default historical `processing-v2` three-sentence implementation.
-Explicit `native` selects the source-structure-first experimental candidate with
-native semantic boundaries; `structure` disables semantic boundary embeddings.
-The requested native-default promotion awaits passing independent confirmation.
+`CHUNKING_VARIANT=native` is the default source-structure-first chunker with native
+semantic boundaries. `structure` disables semantic boundary embeddings;
+`baseline` selects the historical `processing-v2` three-sentence implementation.
+The author accepts this general-purpose, best-effort refinement under
+[decision 0022](decisions/0022-best-effort-chunking-acceptance.md): occasional
+structural recognition mistakes are documented limitations.
 Both company ingestion and batch runs use the same selection. Source excerpts,
 structural references, omitted-page-noise spans, tokenizer/model identities and
 processing fingerprints are persisted without replacing historical evidence.
@@ -114,6 +115,11 @@ restored from GGUF metadata. For Cyfronet or another scoring tokenizer, configur
 Compose this must be available under the `/data` mount. Missing/unsupported
 tokenizers fail the audited ingestion attempt, without estimating token counts.
 Baseline replay retains its historical behavior, including whitespace counting.
+
+Known limitations include incomplete speaker recognition in a word-per-line CRM
+transcript and an AT&T table whose required context exceeds the configured budget.
+The latter remains an explicit processing failure and can fail a company
+ingestion/batch attempt; required financial information is not silently truncated.
 
 See [FEAT-041 delivery](docs/FEAT_041_DELIVERY.md) for migration, review evidence,
 configuration and reproducible verification.

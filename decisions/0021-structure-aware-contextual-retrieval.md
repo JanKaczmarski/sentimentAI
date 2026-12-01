@@ -114,11 +114,13 @@ minimum before semantic breaks start from FEAT-040; the configured 512-token
 embedding cap counts all rendered structural metadata as well as the excerpt.
 The independent scoring-tokenizer ceiling is 2,000 tokens.
 
-Implementation review outcome: FEAT-041 remains blocked after two independent
-confirmation attempts. Native-default promotion has not passed this condition;
-baseline remains the runtime default and reviewed variants are explicit
-experiments. See [the delivery findings](../docs/FEAT_041_DELIVERY.md). Another
-parser/review cycle requires explicit direction and a new independent selection.
+Initial implementation review blocked FEAT-041 after two independent confirmation
+attempts. The author subsequently accepted the two outstanding candidate-B issues
+as best-effort limitations and authorized native-default promotion under
+[decision 0022](0022-best-effort-chunking-acceptance.md). That decision supersedes
+the additional parser/review-cycle requirement for these accepted limitations.
+See [the delivery findings](../docs/FEAT_041_DELIVERY.md) for the unchanged
+empirical outcomes and current acceptance disposition.
 
 Omit only confidently identified page numbers, repeated page headers/footers and
 copyright furniture from indexing/scoring. Preserve their exact source spans and

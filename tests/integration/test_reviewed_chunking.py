@@ -60,13 +60,16 @@ def test_model_metadata_failure_is_an_audited_ingestion_failure(container, monke
     assert "bad tokenizer" not in str(runs[0].configuration)
 
 
-def test_baseline_remains_default_until_independent_confirmation_acceptance(container, monkeypatch):
+def test_native_is_default_under_author_approved_best_effort_acceptance(container, monkeypatch):
     monkeypatch.delenv("CHUNKING_VARIANT")
     services = build_container()
     result = services.run_batch.execute(company="AAPL", as_of=date(2025, 1, 2))
     run = services.experiment_run_repository.get(result.run_id)
-    assert run.configuration["processing_config_version"] == "processing-v2"
-    assert run.configuration["chunking"]["variant"] == "baseline"
+    assert run.configuration["processing_config_version"].startswith("structure-native-v2:native:")
+    assert run.configuration["chunking"]["variant"] == "native"
+    source = services.document_repository.list_documents()[0]
+    chunks = services.chunk_repository.list_for_document(source.document_id)
+    assert all(chunk.provenance is not None for chunk in chunks)
 
 
 def test_unsplittable_row_keeps_safe_source_diagnostics_in_failed_run(container, monkeypatch):

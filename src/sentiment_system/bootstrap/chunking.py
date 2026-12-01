@@ -53,8 +53,8 @@ def build_chunker(
     embeddings: EmbeddingProvider,
     repository: ChunkDerivationRepository,
 ) -> StructureAwareChunker | None:
-    # Candidate B failed independent semantic confirmation; default promotion is gated.
-    variant = os.getenv("CHUNKING_VARIANT", "baseline").strip().casefold()
+    # Decision 0022 accepts the reviewed best-effort limitations and promotes native.
+    variant = os.getenv("CHUNKING_VARIANT", "native").strip().casefold()
     if variant == "baseline":
         return None
     if variant not in {"native", "structure"}:

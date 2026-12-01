@@ -2591,7 +2591,7 @@ features:
 
   - id: FEAT-041
     title: "Integrate reviewed structure-aware semantic chunking"
-    status: blocked
+    status: implemented
     priority: high
     depends_on:
       - FEAT-007
@@ -2599,14 +2599,15 @@ features:
       - FEAT-040
     scope:
       - "Integrate FEAT-040's reviewed method into company ingestion and the combined batch, using structural blocks first and semantic boundaries within eligible narrative blocks."
-      - "Retain headings, table header/unit relationships, transcript speakers and source-span locations with versioned immutable chunk derivations and real-tokenizer budgets."
+      - "Retain recognized headings, table header/unit relationships, transcript speakers and source-span locations with versioned immutable chunk derivations and real-tokenizer budgets under the best-effort acceptance policy in decision 0022."
       - "Record boundary embedding identities, thresholds, tokenizers and processing settings, preserving the existing plain/current chunking baseline as an independently selectable variant."
     non_goals:
       - "Generating contextual descriptions, retrieving/reranking evidence, changing aggregation weights or implementing durable scoring jobs."
       - "Rewriting reviewed raw/cleaned corpus files, changing source membership or overwriting historical chunk/score/prediction records."
+      - "Perfect structural recognition across all formats or company-specific parser exceptions; the author accepts the documented CRM speaker and AT&T oversized-table limitations under decision 0022."
     acceptance_criteria:
       - id: AC-1
-        description: "Standalone company ingestion and RunBatch use the same explicitly selected versioned chunker, with heading/paragraph, financial-table and speaker/Q&A boundaries governed by the reviewed policy and traceable source locations."
+        description: "Standalone company ingestion and RunBatch use the same explicitly selected versioned chunker, with best-effort heading/paragraph, financial-table and speaker/Q&A boundaries governed by the reviewed policy, traceable source locations, and the explicitly accepted limitations in decision 0022."
       - id: AC-2
         description: "Chunks obey the smaller of the configured embedding-input and 2,000-scoring-token limits including required metadata; oversized tables preserve row/header relationships under a documented split or explicit failure, and embedding similarity never merges noncontiguous source spans."
       - id: AC-3
@@ -2628,14 +2629,31 @@ features:
       - "decisions/0021-structure-aware-contextual-retrieval.md#production-chunking"
       - "decisions/0017-operational-history-and-source-derivations.md"
       - "decisions/0020-on-demand-company-ingestion-and-embedding-reuse.md"
+      - "decisions/0022-best-effort-chunking-acceptance.md"
     verification:
       required_test_levels:
         - unit
         - contract
         - integration
       required_checks: *code_checks
-    blocked_reason: "Candidate B failed independent semantic confirmation: CRM FY2024 Q1's word-per-line cleaned transcript recognizes only Operator, losing actual speaker turns; AT&T 2024 10-K fails on a row plus retained header context exceeding the token budget (384304:384445). Preserve both confirmation sets and obtain direction before another parser/review cycle; baseline remains default."
-    completion_evidence: []
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/integration/test_reviewed_chunking.py::test_native_is_default_under_author_approved_best_effort_acceptance; test_selected_candidate_is_shared_with_batch_and_baseline_remains_independent verify native default, common ingestion/batch selection, persisted processing identity and original source provenance."
+          - "tests/unit/application/test_reviewed_chunking.py exercises generic section/table/speaker/Q&A boundaries and source references. decisions/0022-best-effort-chunking-acceptance.md records explicit author acceptance of the CRM word-per-line limitation and best-effort quality bar; original sealed review findings remain unchanged."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/unit/application/test_reviewed_chunking.py::test_table_continuations_repeat_complete_source_headers_and_units_within_both_budgets; test_scoring_budget_is_independent_and_metadata_cannot_silently_overflow; test_unsplittable_table_row_fails_instead_of_truncating; test_furniture_omissions_have_a_complete_ledger_and_do_not_join_distant_spans."
+          - "tests/integration/test_reviewed_chunking.py::test_unsplittable_row_keeps_safe_source_diagnostics_in_failed_run and tests/integration/test_production_chunking_artifacts.py preserve and verify the actual accepted AT&T budget failure, source spans, measured token counts and absence of a false successful export."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_reviewed_chunking.py::test_replay_reuses_boundary_vectors_and_configuration_changes_create_new_ids; tests/contract/ports/test_reviewed_chunking.py::test_ledger_and_boundary_cache_are_immutable_and_survive_adapter_reconstruction pass with in-memory and real PostgreSQL repositories."
+          - "Offline real-artifact verification checks unchanged candidate-B source-module hashes, exact ordered chunk identities, both actual tokenizers and frozen regression/confirmation configuration. Default promotion changes only bootstrap selection; processing/model/tokenizer settings and sealed artifacts are unchanged."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "tests/contract/ports/test_reviewed_chunking.py::test_chunk_metadata_is_immutable_and_old_ordinals_remain_addressable; test_variant_filter_applies_before_top_k_and_vector_payload_roundtrips_provenance; tests/integration/test_reviewed_chunking.py::test_batch_rejects_mixed_processing_variants_in_a_single_run."
+          - "tests/integration/test_populated_corpus_upgrade.py and tests/integration/test_postgres_persistence.py pass against isolated PostgreSQL with additive migration 0013. Explicit baseline replay and native-default selection retain independent chunk identities and historical evidence."
     implementation_notes:
       - "Queued behind the empirical method selection, not a preselection of Chonkie or Docling. Pin selected code/dependency versions and actual boundary/embedding/scoring tokenizers in the FEAT-040 delivery record."
       - "Changing chunk boundaries can change downstream scores; comparison isolates that processing variant while retaining the approved aggregation equation. Original-byte and frozen-selection identities are not changed."
@@ -2645,6 +2663,9 @@ features:
       - "Before correcting candidate A, selected feat041-production-v2 with explicit unseen-stratum availability, 60 prior sources as regressions, and 12 disjoint development-only confirmation sources across all six companies/four types. Policy structure-native-v2 fixes colon sections/acronym names. All 60 regressions pass; final confirmation has 11 successful mechanical exports, one explicit budget failure, and a material CRM attribution failure. No third candidate or held-out tuning."
       - "Native and structure are opt-in experiments while blocked. Baseline default is retained because the author approved native promotion only after review. docs/FEAT_041_DELIVERY.md records partial acceptance evidence, exact failures, artifacts, tests and follow-up."
       - "Functional verification: 449 passed, 20 optional external-cache/Qdrant-server checks skipped, using isolated PostgreSQL and offline verification of actual candidate-B artifacts. Formatting, lint, mypy, compilation, build, audit, governance, lock and diff checks pass. These results do not override the failed semantic acceptance gate or satisfy AC-1."
+      - "2026-12-01 author clarification supersedes the earlier blocked disposition: deliver general-purpose best-effort refinement, accept the CRM word-per-line attribution limitation and AT&T explicit budget failure, and proceed without company-specific fixes or another confirmation cycle. Decision 0022 updates AC-1 and authorizes native-default promotion; historical findings remain unchanged."
+      - "Default-promotion TDD: first observed the integration regression fail with processing-v2 when CHUNKING_VARIANT was absent, then promoted native in bootstrap, .env.example and Compose. The five runtime integration regressions pass, including explicit baseline replay and oversized-row failure diagnostics."
+      - "Final local verification after author acceptance: 449 passed, 20 optional external-cache/Qdrant-server checks skipped, using isolated PostgreSQL and the unchanged sealed candidate-B artifacts. Black/isort, Ruff, mypy, compileall, build, pip-audit (no known vulnerabilities in audited dependencies), governance, lock, Compose configuration and diff checks pass. Native is the default; accepted limitations remain visible in docs/FEAT_041_DELIVERY.md."
 
   - id: FEAT-042
     title: "Evaluate contextual retrieval and evidence quality"
