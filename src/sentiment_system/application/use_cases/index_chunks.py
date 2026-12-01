@@ -40,6 +40,7 @@ class IndexChunks:
         scores: ChunkScoreRepository | None = None,
         runs: ExperimentRunRepository | None = None,
         embedding_configuration: Mapping[str, object] | None = None,
+        processing_configuration: Callable[[], Mapping[str, object]] | None = None,
     ) -> None:
         self._documents = documents
         self._embeddings = embeddings
@@ -48,11 +49,17 @@ class IndexChunks:
             raise ValueError("scores and runs must be supplied together")
         self._scores = scores
         self._runs = runs
-        self.embedding_fingerprint = (
-            sha256(
-                json.dumps(dict(embedding_configuration), sort_keys=True, separators=(",", ":")).encode()
-            ).hexdigest()
-            if embedding_configuration
+        self._embedding_configuration = embedding_configuration
+        self._processing_configuration = processing_configuration
+
+    @property
+    def embedding_fingerprint(self) -> str | None:
+        configuration = dict(self._embedding_configuration or {})
+        if self._processing_configuration:
+            configuration["processing"] = dict(self._processing_configuration())
+        return (
+            sha256(json.dumps(configuration, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            if configuration
             else None
         )
 
@@ -121,7 +128,7 @@ class IndexChunks:
                         chunk=chunk,
                         company=document.company,
                         published_at=document.published_at,
-                        embedding=self._embeddings.embed(chunk.content),
+                        embedding=self._embeddings.embed(chunk.model_input),
                         excluded=excluded,
                         embedding_fingerprint=self.embedding_fingerprint,
                     )

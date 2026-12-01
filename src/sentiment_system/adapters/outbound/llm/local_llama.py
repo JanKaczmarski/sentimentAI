@@ -37,7 +37,7 @@ class LocalLlamaLLMScorer:
 
     def score_chunk(self, chunk: DocumentChunk, *, context: str = "") -> ChunkScoringResult:
         """Call the provider and reject transport, parsing, or schema failures explicitly."""
-        user_content = f"Source chunk:\n{chunk.content}"
+        user_content = f"Source chunk:\n{chunk.model_input}"
         if context.strip():
             user_content = f"Context:\n{context}\n\n{user_content}"
         try:

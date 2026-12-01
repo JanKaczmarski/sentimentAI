@@ -32,6 +32,11 @@ class InMemoryVectorStore:
 
         matches = []
         for embedded in self._chunks.values():
+            if (
+                query.processing_config_version is not None
+                and embedded.chunk.processing_config_version != query.processing_config_version
+            ):
+                continue
             if query.company is not None and embedded.company != query.company:
                 continue
             if query.as_of is not None and embedded.published_at > query.as_of:

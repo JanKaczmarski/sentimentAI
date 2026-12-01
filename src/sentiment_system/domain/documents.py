@@ -7,6 +7,8 @@ from hashlib import sha256
 from pathlib import PurePosixPath
 from urllib.parse import urlparse
 
+from sentiment_system.domain.chunking import ChunkProvenance, render_chunk
+
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 _SEC_FORMS = frozenset({"10-K", "10-Q", "8-K"})
 
@@ -152,6 +154,7 @@ class DocumentChunk:
     ordinal: int
     content: str
     processing_config_version: str = "unspecified"
+    provenance: ChunkProvenance | None = None
 
     def __post_init__(self) -> None:
         _require_non_empty_string("chunk_id", self.chunk_id)
@@ -160,6 +163,13 @@ class DocumentChunk:
             raise ValueError("ordinal must be a non-negative integer")
         _require_non_empty_string("content", self.content)
         _require_non_empty_string("processing_config_version", self.processing_config_version)
+        if self.provenance is not None and self.provenance.end - self.provenance.start != len(self.content):
+            raise ValueError("chunk content does not match its source span length")
+
+    @property
+    def model_input(self) -> str:
+        """Deterministic structural context plus unchanged source excerpt."""
+        return render_chunk(self.content, self.provenance)
 
 
 def _require_non_empty_string(name: str, value: object) -> None:

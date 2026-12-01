@@ -58,6 +58,7 @@ class VectorQuery:
     as_of: date | None = None
     include_excluded: bool = False
     limit: int = 10
+    processing_config_version: str | None = None
 
     def __post_init__(self) -> None:
         _validate_embedding(self.embedding)
@@ -69,6 +70,8 @@ class VectorQuery:
             raise ValueError("include_excluded must be a boolean")
         if isinstance(self.limit, bool) or not isinstance(self.limit, int) or self.limit <= 0:
             raise ValueError("limit must be a positive integer")
+        if self.processing_config_version is not None and not self.processing_config_version.strip():
+            raise ValueError("processing_config_version must be nonempty when provided")
 
 
 @dataclass(frozen=True, slots=True)

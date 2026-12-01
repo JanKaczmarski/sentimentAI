@@ -95,6 +95,35 @@ embedded/reused chunk counts with a fresh audit run, and avoids repeat embedding
 calls for compatible points. See the
 [standalone ingestion workflow](docs/LOCAL_CACHED_CORPUS_RUNBOOK.md#prepare-one-company-without-scoring).
 
+### Reviewed chunking
+
+`CHUNKING_VARIANT=native` is the default source-structure-first chunker with native
+semantic boundaries. `structure` disables semantic boundary embeddings;
+`baseline` selects the historical `processing-v2` three-sentence implementation.
+The author accepts this general-purpose, best-effort refinement under
+[decision 0022](decisions/0022-best-effort-chunking-acceptance.md): occasional
+structural recognition mistakes are documented limitations.
+Both company ingestion and batch runs use the same selection. Source excerpts,
+structural references, omitted-page-noise spans, tokenizer/model identities and
+processing fingerprints are persisted without replacing historical evidence.
+
+The reviewed variants count complete excerpt-plus-structural-context inputs
+against both real model tokenizers (512 embedding tokens by default and at most
+2,000 scoring tokens). Installed Ollama BERT/WordPiece and Llama-3 tokenizers are
+restored from GGUF metadata. For Cyfronet or another scoring tokenizer, configure
+`CHUNKING_SCORING_TOKENIZER` with the exact model's local `tokenizer.json`; in
+Compose this must be available under the `/data` mount. Missing/unsupported
+tokenizers fail the audited ingestion attempt, without estimating token counts.
+Baseline replay retains its historical behavior, including whitespace counting.
+
+Known limitations include incomplete speaker recognition in a word-per-line CRM
+transcript and an AT&T table whose required context exceeds the configured budget.
+The latter remains an explicit processing failure and can fail a company
+ingestion/batch attempt; required financial information is not silently truncated.
+
+See [FEAT-041 delivery](docs/FEAT_041_DELIVERY.md) for migration, review evidence,
+configuration and reproducible verification.
+
 The data repository contains raw source snapshots, market-price inputs, CIK
 metadata, and acquisition manifests. Do not commit credentials or private
 documents there.

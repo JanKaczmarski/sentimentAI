@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 
 from sentiment_system.application.ports.document_sources import DocumentSource
 from sentiment_system.application.ports.repositories import ChunkRepository, DocumentRepository
+from sentiment_system.application.use_cases.reviewed_chunking import StructureAwareChunker
 from sentiment_system.application.use_cases.sec_content import (
     SEC_PARSER_VERSION,
     _parts,
@@ -68,14 +69,31 @@ class IngestDocuments:
         *,
         processing_config_version: str,
         token_counter: TokenCounter,
+        chunker: StructureAwareChunker | None = None,
     ) -> None:
         if not processing_config_version.strip():
             raise ValueError("processing_config_version is required")
         self._source = source
         self._document_repository = document_repository
         self._chunk_repository = chunk_repository
-        self._processing_config_version = processing_config_version
+        self._chunker = chunker
+        self._baseline_config_version = processing_config_version
         self._token_counter = token_counter
+
+    @property
+    def _processing_config_version(self) -> str:
+        return self._chunker.processing_config_version if self._chunker else self._baseline_config_version
+
+    @property
+    def processing_configuration(self) -> dict[str, object]:
+        return {
+            "processing_config_version": self._processing_config_version,
+            "chunking": (
+                self._chunker.configuration
+                if self._chunker
+                else {"variant": "baseline", "policy_version": self._baseline_config_version}
+            ),
+        }
 
     def run(
         self,
@@ -96,10 +114,14 @@ class IngestDocuments:
             document = _normalize_document(source_document)
             document = self._document_repository.save(document)
             document_chunks = (
-                _chunk_document(
-                    document,
-                    processing_config_version=self._processing_config_version,
-                    token_counter=self._token_counter,
+                (
+                    self._chunker.chunk(document)
+                    if self._chunker
+                    else _chunk_document(
+                        document,
+                        processing_config_version=self._processing_config_version,
+                        token_counter=self._token_counter,
+                    )
                 )
                 if source_document.provenance is None or source_document.provenance.canonical_for_scoring
                 else ()

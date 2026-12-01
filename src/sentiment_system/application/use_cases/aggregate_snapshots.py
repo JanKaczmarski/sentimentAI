@@ -40,9 +40,13 @@ class AggregateSnapshots:
         self._scores = scores
         self._snapshots = snapshots
 
-    def execute(self, *, company: str, as_of: date, run_id: str) -> int:
+    def execute(self, *, company: str, as_of: date, run_id: str, processing_config_version: str | None = None) -> int:
         """Create 30-, 90-, and 365-day snapshots for one company and run."""
         inputs = self._scored_chunks(company=company, run_id=run_id)
+        if processing_config_version is not None and any(
+            chunk.processing_config_version != processing_config_version for chunk, _, _ in inputs
+        ):
+            raise ValueError("scoring run contains mixed processing variants")
         for window in SnapshotWindow:
             sentiment, evidence = _aggregate(inputs, as_of=as_of, window=window)
             self._snapshots.save(

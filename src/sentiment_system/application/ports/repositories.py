@@ -3,7 +3,9 @@
 from datetime import date
 from typing import Protocol, runtime_checkable
 
+from sentiment_system.application.ports.embeddings import Embedding
 from sentiment_system.domain.accounts import UserAccount
+from sentiment_system.domain.chunking import ChunkDerivation
 from sentiment_system.domain.documents import DocumentChunk, SourceDocument
 from sentiment_system.domain.evaluation import EvaluationReport
 from sentiment_system.domain.investment_thesis import InvestmentThesis
@@ -42,6 +44,18 @@ class ChunkRepository(Protocol):
 
     def list_for_document(self, document_id: str) -> tuple[DocumentChunk, ...]:
         """Return chunks in ordinal order."""
+
+
+class ChunkDerivationRepository(Protocol):
+    """Immutable processing ledgers and content-addressed real boundary vectors."""
+
+    def save(self, derivation: ChunkDerivation) -> None: ...
+
+    def get(self, document_id: str, processing_config_version: str) -> ChunkDerivation | None: ...
+
+    def get_embedding(self, cache_key: str) -> Embedding | None: ...
+
+    def save_embedding(self, cache_key: str, embedding: Embedding) -> None: ...
 
 
 @runtime_checkable

@@ -1,6 +1,7 @@
 """PostgreSQL persistence for auditable research records."""
 
 from collections.abc import Mapping
+from dataclasses import asdict
 from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -23,6 +24,7 @@ from sentiment_system.application.ports.repositories import (
     UserAccountRepository,
 )
 from sentiment_system.domain.accounts import UserAccount
+from sentiment_system.domain.chunking import ChunkDerivation, ProcessingSpan, fingerprint, provenance_from_dict
 from sentiment_system.domain.documents import DocumentChunk, SourceArtifact, SourceDocument, SourceProvenance
 from sentiment_system.domain.evaluation import (
     EvaluationExclusion,
@@ -284,8 +286,8 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                 """
                 INSERT INTO chunks (
                     chunk_id, document_id, ordinal, content, content_sha256,
-                    processing_config_version
-                ) VALUES (%s, %s, %s, %s, %s, %s)
+                    processing_config_version, provenance
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT DO NOTHING
                 """,
                 (
@@ -295,6 +297,7 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                     chunk.content,
                     _content_hash(chunk.content),
                     chunk.processing_config_version,
+                    Jsonb(asdict(chunk.provenance) if chunk.provenance else {}),
                 ),
             )
             stored = connection.execute(
@@ -312,6 +315,8 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                 chunk.processing_config_version,
             ):
                 raise ValueError("immutable chunk identity conflict")
+            if canonical.provenance != chunk.provenance:
+                raise ValueError("immutable chunk provenance conflict")
             return canonical
 
     def get(self, chunk_id: str) -> DocumentChunk | None:
@@ -325,6 +330,60 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                 "SELECT * FROM chunks WHERE document_id = %s ORDER BY ordinal, chunk_id", (document_id,)
             ).fetchall()
         return tuple(_chunk_from_row(row) for row in rows)
+
+
+class PostgresChunkDerivationRepository(_PostgresRepository):
+    """Append-only ledgers and checksum-verified boundary embeddings."""
+
+    def save(self, derivation: ChunkDerivation) -> None:
+        artifact = derivation.to_dict()
+        with self._database.connect() as connection:
+            connection.execute(
+                "INSERT INTO chunk_derivations VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                (derivation.document_id, derivation.processing_config_version, Jsonb(artifact)),
+            )
+            stored = connection.execute(
+                "SELECT artifact FROM chunk_derivations WHERE document_id = %s AND processing_config_version = %s",
+                (derivation.document_id, derivation.processing_config_version),
+            ).fetchone()
+            if fingerprint(stored["artifact"]) != fingerprint(artifact):
+                raise ValueError("immutable chunk derivation conflict")
+
+    def get(self, document_id: str, processing_config_version: str) -> ChunkDerivation | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT artifact FROM chunk_derivations WHERE document_id = %s AND processing_config_version = %s",
+                (document_id, processing_config_version),
+            ).fetchone()
+        if row is None:
+            return None
+        payload = row["artifact"]
+        return ChunkDerivation(
+            **{key: value for key, value in payload.items() if key != "spans"},
+            spans=tuple(ProcessingSpan(**value) for value in payload["spans"]),
+        )
+
+    def get_embedding(self, cache_key: str) -> tuple[float, ...] | None:
+        with self._database.connect() as connection:
+            row = connection.execute("SELECT * FROM boundary_embeddings WHERE cache_key = %s", (cache_key,)).fetchone()
+        if row is None:
+            return None
+        if fingerprint(row["embedding"]) != row["embedding_sha256"]:
+            raise ValueError("corrupt boundary embedding")
+        return tuple(float(value) for value in row["embedding"])
+
+    def save_embedding(self, cache_key: str, embedding: tuple[float, ...]) -> None:
+        checksum = fingerprint(embedding)
+        with self._database.connect() as connection:
+            connection.execute(
+                "INSERT INTO boundary_embeddings VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                (cache_key, Jsonb(embedding), checksum),
+            )
+            row = connection.execute(
+                "SELECT embedding_sha256 FROM boundary_embeddings WHERE cache_key = %s", (cache_key,)
+            ).fetchone()
+            if row["embedding_sha256"] != checksum:
+                raise ValueError("immutable boundary embedding conflict")
 
 
 class PostgresExperimentRunRepository(_PostgresRepository, ExperimentRunRepository):
@@ -866,6 +925,7 @@ def _chunk_from_row(row: Mapping[str, Any]) -> DocumentChunk:
         ordinal=row["ordinal"],
         content=row["content"],
         processing_config_version=row["processing_config_version"],
+        provenance=provenance_from_dict(row.get("provenance")),
     )
 
 

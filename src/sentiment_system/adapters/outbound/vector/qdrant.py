@@ -1,6 +1,7 @@
 """Persistent Qdrant adapter for chunk embeddings and retrieval."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from datetime import date
 from typing import Any, cast
 from uuid import NAMESPACE_URL, uuid5
@@ -8,6 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 from qdrant_client import QdrantClient, models
 
 from sentiment_system.application.ports.vector_store import EmbeddedChunk, IndexedChunk, VectorMatch, VectorQuery
+from sentiment_system.domain.chunking import provenance_from_dict
 from sentiment_system.domain.documents import DocumentChunk
 
 
@@ -129,6 +131,7 @@ def _payload(embedded: EmbeddedChunk) -> dict[str, Any]:
         "ordinal": embedded.chunk.ordinal,
         "content": embedded.chunk.content,
         "processing_config_version": embedded.chunk.processing_config_version,
+        "provenance": asdict(embedded.chunk.provenance) if embedded.chunk.provenance else {},
         "company": embedded.company,
         "published_at": embedded.published_at.isoformat(),
         "published_at_ordinal": embedded.published_at.toordinal(),
@@ -139,6 +142,12 @@ def _payload(embedded: EmbeddedChunk) -> dict[str, Any]:
 
 def _query_filter(query: VectorQuery) -> models.Filter | None:
     conditions: list[models.FieldCondition | models.Filter] = []
+    if query.processing_config_version is not None:
+        conditions.append(
+            models.FieldCondition(
+                key="processing_config_version", match=models.MatchValue(value=query.processing_config_version)
+            )
+        )
     if query.company is not None:
         conditions.append(models.FieldCondition(key="company", match=models.MatchValue(value=query.company)))
     if query.as_of is not None:
@@ -173,6 +182,7 @@ def _chunk_from_payload(payload: Mapping[str, Any]) -> DocumentChunk:
         ordinal=_payload_int(payload, "ordinal"),
         content=_payload_string(payload, "content"),
         processing_config_version=_payload_string(payload, "processing_config_version"),
+        provenance=provenance_from_dict(payload.get("provenance")),
     )
 
 

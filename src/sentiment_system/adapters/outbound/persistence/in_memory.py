@@ -6,6 +6,7 @@ from uuid import UUID
 
 from sentiment_system.application.ports.repositories import ExperimentRunRepository
 from sentiment_system.domain.accounts import UserAccount
+from sentiment_system.domain.chunking import ChunkDerivation
 from sentiment_system.domain.documents import DocumentChunk, SourceDocument
 from sentiment_system.domain.evaluation import EvaluationReport
 from sentiment_system.domain.investment_thesis import InvestmentThesis
@@ -57,6 +58,31 @@ class InMemoryDocumentRepository:
         return tuple(sorted(documents, key=lambda item: (item.published_at, item.document_id)))
 
 
+class InMemoryChunkDerivationRepository:
+    """Test/development implementation of immutable processing artifacts."""
+
+    def __init__(self) -> None:
+        self._derivations: dict[tuple[str, str], ChunkDerivation] = {}
+        self._embeddings: dict[str, tuple[float, ...]] = {}
+
+    def save(self, derivation: "ChunkDerivation") -> None:
+        key = (derivation.document_id, derivation.processing_config_version)
+        if key in self._derivations and self._derivations[key] != derivation:
+            raise ValueError("immutable chunk derivation conflict")
+        self._derivations[key] = derivation
+
+    def get(self, document_id: str, processing_config_version: str) -> "ChunkDerivation | None":
+        return self._derivations.get((document_id, processing_config_version))
+
+    def get_embedding(self, cache_key: str) -> tuple[float, ...] | None:
+        return self._embeddings.get(cache_key)
+
+    def save_embedding(self, cache_key: str, embedding: tuple[float, ...]) -> None:
+        if cache_key in self._embeddings and self._embeddings[cache_key] != embedding:
+            raise ValueError("immutable boundary embedding conflict")
+        self._embeddings[cache_key] = embedding
+
+
 class InMemoryChunkRepository:
     """Store chunks by stable chunk identifier."""
 
@@ -72,7 +98,7 @@ class InMemoryChunkRepository:
         key = (chunk.document_id, chunk.processing_config_version, chunk.ordinal)
         if key in self._derivations:
             stored = self._chunks[self._derivations[key]]
-            if stored.content != chunk.content:
+            if stored.content != chunk.content or stored.provenance != chunk.provenance:
                 raise ValueError("immutable chunk derivation conflict")
             return stored
         self._chunks.setdefault(chunk.chunk_id, chunk)

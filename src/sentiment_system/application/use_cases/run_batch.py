@@ -10,6 +10,7 @@ from sentiment_system.application.ports.repositories import ExperimentProvenance
 from sentiment_system.application.use_cases.aggregate_snapshots import RULE_VERSION, AggregateSnapshots
 from sentiment_system.application.use_cases.index_chunks import IndexChunks
 from sentiment_system.application.use_cases.ingest_documents import IngestDocuments, IngestionResult, source_lineage
+from sentiment_system.application.use_cases.reviewed_chunking import ChunkingError
 from sentiment_system.application.use_cases.score_chunks import ScoreChunks
 from sentiment_system.application.use_cases.synchronize_chunk_exclusions import SynchronizeChunkExclusions
 from sentiment_system.domain.predictions import ExperimentProvenance, ExperimentRun
@@ -155,6 +156,7 @@ class RunBatch:
             ingestion = self._frozen_ingestion if source_scope == "frozen" else self._ingestion
             if ingestion is None:
                 raise ValueError("frozen corpus is not configured")
+            configuration.update(ingestion.processing_configuration)
             return ingestion.run(company=company, published_before=as_of, on_document=record_document)
 
         def record_document(partial: IngestionResult) -> None:
@@ -179,7 +181,15 @@ class RunBatch:
             companies = tuple(sorted({document.company for document in result.documents}))
             counts["snapshot_count"] = stage(
                 "aggregation",
-                lambda: sum(self._aggregation.execute(company=item, as_of=as_of, run_id=run_id) for item in companies),
+                lambda: sum(
+                    self._aggregation.execute(
+                        company=item,
+                        as_of=as_of,
+                        run_id=run_id,
+                        processing_config_version=result.processing_config_version,
+                    )
+                    for item in companies
+                ),
             )
             stage("exclusion_sync", lambda: self._exclusion_sync.execute(result.chunks, run_id=run_id))
             persist("completed")
@@ -193,6 +203,8 @@ class RunBatch:
                 "completed_at": self._now().isoformat(),
             }
             configuration.update(failed_stage=active_stage, error_type=type(error).__name__)
+            if isinstance(error, ChunkingError):
+                configuration["processing_failure"] = error.details
             partial = self._provenance.get(run_id)
             counts["scored_chunk_count"] = len(partial.parsed_output) if partial else 0
             persist("failed")

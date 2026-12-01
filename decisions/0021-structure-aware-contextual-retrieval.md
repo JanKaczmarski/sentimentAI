@@ -105,6 +105,31 @@ cleaned, frozen-selection and prior review artifacts remain immutable.
 
 ## Production Chunking
 
+### FEAT-041 integration policy (author approved)
+
+After integration review, source structure plus native semantic splitting is the
+runtime default. The unchanged `processing-v2` baseline and structure-only
+comparator remain explicitly selectable. Threshold 0.55 and a 96-embedding-token
+minimum before semantic breaks start from FEAT-040; the configured 512-token
+embedding cap counts all rendered structural metadata as well as the excerpt.
+The independent scoring-tokenizer ceiling is 2,000 tokens.
+
+Initial implementation review blocked FEAT-041 after two independent confirmation
+attempts. The author subsequently accepted the two outstanding candidate-B issues
+as best-effort limitations and authorized native-default promotion under
+[decision 0022](0022-best-effort-chunking-acceptance.md). That decision supersedes
+the additional parser/review-cycle requirement for these accepted limitations.
+See [the delivery findings](../docs/FEAT_041_DELIVERY.md) for the unchanged
+empirical outcomes and current acceptance disposition.
+
+Omit only confidently identified page numbers, repeated page headers/footers and
+copyright furniture from indexing/scoring. Preserve their exact source spans and
+reasons in an immutable processing ledger. Substantive legal and risk disclosures
+are retained. Unknown structural attribution remains explicitly unknown rather
+than being guessed. Source-derived structural context is distinct from FEAT-031's
+future generated descriptions. New post-confirmation fixes are a new derivation;
+FEAT-040 confirmation inputs are regression cases, not independent confirmation.
+
 FEAT-041 integrates the selected method through the existing application/adapters
 boundaries. Third-party framework types stay outside domain/application models.
 Retain source locations, block roles, headings and table/speaker metadata rather
