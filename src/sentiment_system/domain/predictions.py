@@ -30,6 +30,8 @@ class PredictionEvidence:
     sentiment: SentimentScore
     importance_score: float
     excerpt: str
+    context_id: str = ""
+    generated_context: str = ""
 
     def __post_init__(self) -> None:
         _require_non_empty_string("chunk_id", self.chunk_id)
@@ -39,6 +41,8 @@ class PredictionEvidence:
             raise ValueError("sentiment must be a SentimentScore")
         _require_unit_interval("importance_score", self.importance_score)
         _require_non_empty_string("excerpt", self.excerpt)
+        if bool(self.context_id) != bool(self.generated_context.strip()):
+            raise ValueError("generated evidence context requires its artifact identity")
 
 
 def sort_evidence(evidence: Sequence[PredictionEvidence]) -> tuple[PredictionEvidence, ...]:

@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from sentiment_system.application.ports.repositories import ExperimentProvenanceRepository, ExperimentRunRepository
 from sentiment_system.application.use_cases.aggregate_snapshots import RULE_VERSION, AggregateSnapshots
+from sentiment_system.application.use_cases.contextualize_chunks import ContextualizationError
 from sentiment_system.application.use_cases.index_chunks import IndexChunks
 from sentiment_system.application.use_cases.ingest_documents import IngestDocuments, IngestionResult, source_lineage
 from sentiment_system.application.use_cases.reviewed_chunking import ChunkingError
@@ -205,6 +206,8 @@ class RunBatch:
             configuration.update(failed_stage=active_stage, error_type=type(error).__name__)
             if isinstance(error, ChunkingError):
                 configuration["processing_failure"] = error.details
+            if isinstance(error, ContextualizationError):
+                configuration["context_failure"] = error.details
             partial = self._provenance.get(run_id)
             counts["scored_chunk_count"] = len(partial.parsed_output) if partial else 0
             persist("failed")

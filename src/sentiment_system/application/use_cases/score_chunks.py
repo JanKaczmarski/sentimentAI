@@ -51,6 +51,8 @@ class ScoreChunks:
             "input_source": self._input_source,
             "input_version": self._input_version,
             "prompt": prompt,
+            "scoring_variant": "contextual" if any(chunk.context_id for chunk in chunks) else "standard",
+            "context_artifact_ids": [chunk.context_id for chunk in chunks if chunk.context_id],
             "soft_exclusion_threshold": 0.05,
             "soft_exclusion_consecutive_runs": 3,
         }
@@ -115,7 +117,15 @@ class ScoreChunks:
                     prompt,
                     raw_responses,
                     parsed_outputs,
-                    {"chunk_count": len(chunks), "failed_chunk_id": chunk.chunk_id, "error_type": type(error).__name__},
+                    {
+                        "chunk_count": len(chunks),
+                        "failed_chunk_id": chunk.chunk_id,
+                        "error_type": type(error).__name__,
+                        "failure_artifact": {
+                            "raw_response": getattr(error, "raw_response", ""),
+                            "request_json": getattr(error, "request_json", "{}"),
+                        },
+                    },
                 )
                 raise
             raw_responses.append(result.raw_response)
@@ -132,7 +142,11 @@ class ScoreChunks:
         prompt: str,
         prior_runs: dict[str, ExperimentRun],
     ) -> ChunkScoringResult:
-        result = self._scorer.score_chunk(chunk)
+        result = (
+            self._scorer.score_chunk(chunk, context=chunk.generated_context)
+            if chunk.context_id
+            else self._scorer.score_chunk(chunk)
+        )
         previous = sorted(
             (score for score in self._scores.list_for_chunk(chunk.chunk_id) if score.run_id in prior_runs),
             key=lambda score: (prior_runs[score.run_id].started_at, score.run_id),
@@ -147,7 +161,10 @@ class ScoreChunks:
                 excluded=result.importance_score < 0.05 and low_scores >= 2,
                 prompt=prompt,
                 raw_response=result.raw_response,
-                parsed_output=result.parsed_output,
+                parsed_output={
+                    **result.parsed_output,
+                    **({"context_artifact_id": chunk.context_id} if chunk.context_id else {}),
+                },
                 token_usage=(
                     {
                         "prompt_tokens": result.token_usage.prompt_tokens,

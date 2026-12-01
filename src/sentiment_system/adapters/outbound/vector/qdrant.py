@@ -132,6 +132,8 @@ def _payload(embedded: EmbeddedChunk) -> dict[str, Any]:
         "content": embedded.chunk.content,
         "processing_config_version": embedded.chunk.processing_config_version,
         "provenance": asdict(embedded.chunk.provenance) if embedded.chunk.provenance else {},
+        "context_id": embedded.chunk.context_id,
+        "generated_context": embedded.chunk.generated_context,
         "company": embedded.company,
         "published_at": embedded.published_at.isoformat(),
         "published_at_ordinal": embedded.published_at.toordinal(),
@@ -183,6 +185,8 @@ def _chunk_from_payload(payload: Mapping[str, Any]) -> DocumentChunk:
         content=_payload_string(payload, "content"),
         processing_config_version=_payload_string(payload, "processing_config_version"),
         provenance=provenance_from_dict(payload.get("provenance")),
+        context_id=payload.get("context_id", ""),
+        generated_context=payload.get("generated_context", ""),
     )
 
 

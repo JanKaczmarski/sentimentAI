@@ -9,6 +9,7 @@ from sentiment_system.adapters.outbound.persistence.in_memory import (
     InMemoryChunkDerivationRepository,
     InMemoryChunkRepository,
     InMemoryChunkScoreRepository,
+    InMemoryContextRepository,
     InMemoryDocumentRepository,
     InMemoryEvaluationReportRepository,
     InMemoryExperimentRunRepository,
@@ -22,6 +23,7 @@ from sentiment_system.adapters.outbound.persistence.postgres import (
     PostgresChunkDerivationRepository,
     PostgresChunkRepository,
     PostgresChunkScoreRepository,
+    PostgresContextRepository,
     PostgresDatabase,
     PostgresDocumentRepository,
     PostgresEvaluationReportRepository,
@@ -42,6 +44,7 @@ from sentiment_system.application.ports.repositories import (
     ChunkDerivationRepository,
     ChunkRepository,
     ChunkScoreRepository,
+    ContextRepository,
     DocumentRepository,
     EvaluationReportRepository,
     ExperimentProvenanceRepository,
@@ -73,6 +76,7 @@ from sentiment_system.bootstrap.config import (
     build_embedding_provider,
     build_llm_scorer,
 )
+from sentiment_system.bootstrap.context import budget_factory, build_contextualizer
 from sentiment_system.domain.research import FINAL_CORPUS_VERSION
 
 
@@ -103,6 +107,7 @@ class ApplicationContainer:
     run_batch: RunBatch | None = None
     ingest_company_documents: IngestCompanyDocuments | None = None
     chunk_derivation_repository: ChunkDerivationRepository | None = None
+    context_repository: ContextRepository | None = None
 
 
 _POC_DOCUMENTS = (
@@ -128,6 +133,7 @@ def build_container() -> ApplicationContainer:
     investment_thesis_repository: InvestmentThesisRepository = InMemoryInvestmentThesisRepository()
     document_repository: DocumentRepository = InMemoryDocumentRepository()
     chunk_repository: ChunkRepository = InMemoryChunkRepository()
+    context_repository: ContextRepository = InMemoryContextRepository()
     chunk_derivation_repository: ChunkDerivationRepository = InMemoryChunkDerivationRepository()
     experiment_run_repository: ExperimentRunRepository = InMemoryExperimentRunRepository()
     chunk_score_repository: ChunkScoreRepository = InMemoryChunkScoreRepository(runs=experiment_run_repository)
@@ -150,7 +156,10 @@ def build_container() -> ApplicationContainer:
     if runtime.research_mode and not document_source.fetch_documents():
         raise RuntimeConfigurationError("SENTIMENT_DATA_ROOT contains no supported cached source documents")
     llm_config = LLMConfig.from_env()
-    llm_scorer = build_llm_scorer(llm_config)
+    llm_scorer = build_llm_scorer(
+        llm_config,
+        budget=(budget_factory(llm_config) if llm_config.backend != "deterministic" else None),
+    )
     scoring_model = "deterministic-sha256-v1" if llm_config.backend == "deterministic" else llm_config.model_name
     database_url = runtime.database_url
     qdrant_url = runtime.qdrant_url
@@ -162,6 +171,7 @@ def build_container() -> ApplicationContainer:
         investment_thesis_repository = PostgresInvestmentThesisRepository(research_database)
         document_repository = PostgresDocumentRepository(research_database)
         chunk_repository = PostgresChunkRepository(research_database)
+        context_repository = PostgresContextRepository(research_database)
         chunk_derivation_repository = PostgresChunkDerivationRepository(research_database)
         chunk_score_repository = PostgresChunkScoreRepository(research_database)
         snapshot_repository = PostgresSnapshotRepository(research_database)
@@ -170,6 +180,9 @@ def build_container() -> ApplicationContainer:
         prediction_repository = PostgresPredictionRepository(research_database)
         evaluation_report_repository = PostgresEvaluationReportRepository(research_database)
     chunker = build_chunker(embedding_config, llm_config, embedding_provider, chunk_derivation_repository)
+    contextualizer = build_contextualizer(embedding_config, llm_config, llm_scorer, context_repository)
+    if contextualizer:
+        embedding_configuration["rag_variant"] = "contextual"
     if chunker:
         embedding_configuration.update(
             encoding_version="source-structure-verbatim-v1",
@@ -205,6 +218,7 @@ def build_container() -> ApplicationContainer:
         processing_config_version="processing-v2",
         token_counter=lambda value: len(value.split()),
         chunker=chunker,
+        contextualizer=contextualizer,
     )
     frozen_ingestion = None
     frozen_manifest: dict[str, object] = {}
@@ -218,6 +232,7 @@ def build_container() -> ApplicationContainer:
             processing_config_version="processing-v2",
             token_counter=lambda value: len(value.split()),
             chunker=chunker,
+            contextualizer=contextualizer,
         )
         frozen_manifest = {
             "source_manifest_version": FINAL_CORPUS_VERSION,
@@ -249,6 +264,7 @@ def build_container() -> ApplicationContainer:
         research_database=research_database,
         document_repository=document_repository,
         chunk_repository=chunk_repository,
+        context_repository=context_repository,
         chunk_derivation_repository=chunk_derivation_repository,
         chunk_score_repository=chunk_score_repository,
         snapshot_repository=snapshot_repository,

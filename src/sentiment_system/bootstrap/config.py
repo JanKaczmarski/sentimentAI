@@ -1,7 +1,7 @@
 """Runtime configuration loaded by the composition root."""
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, cast
@@ -14,6 +14,7 @@ from sentiment_system.adapters.outbound.llm.local_llama import LocalLlamaLLMScor
 from sentiment_system.adapters.outbound.llm.mock import DeterministicLLMScorer
 from sentiment_system.application.ports.embeddings import EmbeddingProvider
 from sentiment_system.application.ports.llm import LLMScorer
+from sentiment_system.application.use_cases.llm_requests import RequestBudget
 
 EmbeddingBackend = Literal["local", "mock", "ollama"]
 LLMBackend = Literal["deterministic", "ollama", "cyfronet"]
@@ -168,8 +169,14 @@ class LLMConfig:
         )
 
 
-def build_llm_scorer(config: LLMConfig) -> LLMScorer:
+def build_llm_scorer(config: LLMConfig, *, budget: Callable[[], RequestBudget] | None = None) -> LLMScorer:
     """Build exactly the configured scorer; real-provider failures never become mocks."""
     if config.backend == "deterministic":
         return DeterministicLLMScorer()
-    return LocalLlamaLLMScorer(model_name=config.model_name, base_url=config.base_url, api_key=config.api_key)
+    return LocalLlamaLLMScorer(
+        model_name=config.model_name,
+        base_url=config.base_url,
+        api_key=config.api_key,
+        budget=budget,
+        provider=config.backend,
+    )

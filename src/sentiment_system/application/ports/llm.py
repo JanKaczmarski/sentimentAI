@@ -69,3 +69,14 @@ class LLMScorer(Protocol):
 
     def score_chunk(self, chunk: DocumentChunk, *, context: str = "") -> ChunkScoringResult:
         """Return deterministic, provider-neutral chunk scoring output."""
+
+
+@runtime_checkable
+class ContextGenerator(Protocol):
+    """Generate one description through the existing provider boundary."""
+
+    @property
+    def configuration(self) -> Mapping[str, object]: ...
+
+    def generate(self, system: str, user: str, *, max_tokens: int) -> tuple[str, Mapping[str, object]]:
+        """Return raw text plus secret-free provider metadata; raise explicit failures."""

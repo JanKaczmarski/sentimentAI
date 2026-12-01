@@ -12,6 +12,7 @@ from sentiment_system.application.ports.repositories import (
     ExperimentRunRepository,
 )
 from sentiment_system.application.ports.vector_store import EmbeddedChunk, VectorStore
+from sentiment_system.application.use_cases.llm_requests import contextual_embedding_input
 from sentiment_system.domain.documents import DocumentChunk
 
 
@@ -67,6 +68,16 @@ class IndexChunks:
         """Return the total indexed count, retaining the existing batch contract."""
         return self.execute_with_counts(chunks).indexed_chunk_count
 
+    def _chunk_fingerprint(self, chunk: DocumentChunk) -> str | None:
+        if not chunk.context_id:
+            return self.embedding_fingerprint
+        return sha256(
+            json.dumps(
+                [self.embedding_fingerprint, "chunk-context-v1", chunk.context_id, chunk.generated_context],
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+
     def execute_with_counts(
         self, chunks: Sequence[DocumentChunk], *, on_progress: Callable[[IndexingResult], None] | None = None
     ) -> IndexingResult:
@@ -117,7 +128,7 @@ class IndexChunks:
                     and point.company == document.company
                     and point.published_at == document.published_at
                     and point.dimension > 0
-                    and point.embedding_fingerprint == self.embedding_fingerprint
+                    and point.embedding_fingerprint == self._chunk_fingerprint(chunk)
                 ):
                     reused += 1
                     if point.excluded != excluded:
@@ -128,9 +139,13 @@ class IndexChunks:
                         chunk=chunk,
                         company=document.company,
                         published_at=document.published_at,
-                        embedding=self._embeddings.embed(chunk.model_input),
+                        embedding=self._embeddings.embed(
+                            contextual_embedding_input(chunk.model_input, chunk.generated_context)
+                            if chunk.context_id
+                            else chunk.model_input
+                        ),
                         excluded=excluded,
-                        embedding_fingerprint=self.embedding_fingerprint,
+                        embedding_fingerprint=self._chunk_fingerprint(chunk),
                     )
                 )
             self._vector_store.upsert(tuple(embedded_chunks))

@@ -25,6 +25,7 @@ from sentiment_system.application.ports.repositories import (
 )
 from sentiment_system.domain.accounts import UserAccount
 from sentiment_system.domain.chunking import ChunkDerivation, ProcessingSpan, fingerprint, provenance_from_dict
+from sentiment_system.domain.context import ContextArtifact
 from sentiment_system.domain.documents import DocumentChunk, SourceArtifact, SourceDocument, SourceProvenance
 from sentiment_system.domain.evaluation import (
     EvaluationExclusion,
@@ -286,8 +287,8 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                 """
                 INSERT INTO chunks (
                     chunk_id, document_id, ordinal, content, content_sha256,
-                    processing_config_version, provenance
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    processing_config_version, provenance, context_id, generated_context
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT DO NOTHING
                 """,
                 (
@@ -298,6 +299,8 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                     _content_hash(chunk.content),
                     chunk.processing_config_version,
                     Jsonb(asdict(chunk.provenance) if chunk.provenance else {}),
+                    chunk.context_id,
+                    chunk.generated_context,
                 ),
             )
             stored = connection.execute(
@@ -315,7 +318,11 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                 chunk.processing_config_version,
             ):
                 raise ValueError("immutable chunk identity conflict")
-            if canonical.provenance != chunk.provenance:
+            if (
+                canonical.provenance != chunk.provenance
+                or canonical.context_id != chunk.context_id
+                or canonical.generated_context != chunk.generated_context
+            ):
                 raise ValueError("immutable chunk provenance conflict")
             return canonical
 
@@ -330,6 +337,57 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                 "SELECT * FROM chunks WHERE document_id = %s ORDER BY ordinal, chunk_id", (document_id,)
             ).fetchall()
         return tuple(_chunk_from_row(row) for row in rows)
+
+
+class PostgresContextRepository(_PostgresRepository):
+    """Immutable attempts and atomic first-success publication across workers."""
+
+    def save(self, artifact: ContextArtifact) -> ContextArtifact:
+        with self._database.connect() as connection:
+            connection.execute(
+                "INSERT INTO chunk_context_artifacts VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                (
+                    artifact.artifact_id,
+                    artifact.cache_key,
+                    artifact.source_chunk_id,
+                    artifact.status,
+                    Jsonb(asdict(artifact)),
+                ),
+            )
+            row = connection.execute(
+                "SELECT artifact_id, artifact FROM chunk_context_artifacts WHERE artifact_id = %s OR "
+                "(cache_key = %s AND status = 'completed') ORDER BY artifact_id LIMIT 1",
+                (artifact.artifact_id, artifact.cache_key if artifact.status == "completed" else ""),
+            ).fetchone()
+        return self._decode(row)
+
+    @staticmethod
+    def _decode(row: Mapping[str, Any]) -> ContextArtifact:
+        artifact = ContextArtifact(**row["artifact"])
+        if artifact.artifact_id != row["artifact_id"]:
+            raise ValueError("corrupt context artifact")
+        return artifact
+
+    def get(self, artifact_id: str) -> ContextArtifact | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM chunk_context_artifacts WHERE artifact_id = %s", (artifact_id,)
+            ).fetchone()
+        return self._decode(row) if row else None
+
+    def get_cached(self, cache_key: str) -> ContextArtifact | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM chunk_context_artifacts WHERE cache_key = %s AND status = 'completed'", (cache_key,)
+            ).fetchone()
+        return self._decode(row) if row else None
+
+    def list_for_chunk(self, chunk_id: str) -> tuple[ContextArtifact, ...]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM chunk_context_artifacts WHERE source_chunk_id = %s ORDER BY artifact_id", (chunk_id,)
+            ).fetchall()
+        return tuple(sorted((self._decode(row) for row in rows), key=lambda a: (a.created_at, a.artifact_id)))
 
 
 class PostgresChunkDerivationRepository(_PostgresRepository):
@@ -543,8 +601,8 @@ class PostgresSnapshotRepository(_PostgresRepository, SnapshotRepository):
                     INSERT INTO company_sentiment_snapshot_evidence (
                         company, as_of, window_days, run_id, evidence_rank,
                         chunk_id, published_at, sentiment_score, sentiment_label,
-                        sentiment_confidence, importance_score, excerpt
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        sentiment_confidence, importance_score, excerpt, context_id, generated_context
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING
                     """,
                     (
@@ -560,6 +618,8 @@ class PostgresSnapshotRepository(_PostgresRepository, SnapshotRepository):
                         evidence.sentiment.confidence,
                         evidence.importance_score,
                         evidence.excerpt,
+                        evidence.context_id,
+                        evidence.generated_context,
                     ),
                 )
 
@@ -582,7 +642,7 @@ class PostgresSnapshotRepository(_PostgresRepository, SnapshotRepository):
                 evidence_rows = connection.execute(
                     """
                     SELECT chunk_id, published_at, sentiment_score, sentiment_label,
-                           sentiment_confidence, importance_score, excerpt
+                           sentiment_confidence, importance_score, excerpt, context_id, generated_context
                     FROM company_sentiment_snapshot_evidence
                     WHERE company = %s AND as_of = %s AND window_days = %s AND run_id = %s
                     ORDER BY evidence_rank
@@ -647,8 +707,9 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                     INSERT INTO prediction_evidence (
                         company, as_of, lookback_days, forecast_horizon_days, run_id,
                         evidence_rank, chunk_id, published_at, sentiment_score,
-                        sentiment_label, sentiment_confidence, importance_score, excerpt, prediction_id
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        sentiment_label, sentiment_confidence, importance_score, excerpt, prediction_id,
+                        context_id, generated_context
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING
                     """,
                     (
@@ -666,6 +727,8 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                         evidence.importance_score,
                         evidence.excerpt,
                         prediction.prediction_id,
+                        evidence.context_id,
+                        evidence.generated_context,
                     ),
                 )
 
@@ -689,7 +752,7 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                 evidence_rows = connection.execute(
                     """
                     SELECT chunk_id, published_at, sentiment_score, sentiment_label,
-                           sentiment_confidence, importance_score, excerpt
+                           sentiment_confidence, importance_score, excerpt, context_id, generated_context
                     FROM prediction_evidence
                     WHERE prediction_id = %s
                     ORDER BY evidence_rank
@@ -926,6 +989,8 @@ def _chunk_from_row(row: Mapping[str, Any]) -> DocumentChunk:
         content=row["content"],
         processing_config_version=row["processing_config_version"],
         provenance=provenance_from_dict(row.get("provenance")),
+        context_id=row.get("context_id", ""),
+        generated_context=row.get("generated_context", ""),
     )
 
 
@@ -986,6 +1051,8 @@ def _snapshot_from_row(row: Mapping[str, Any], evidence_rows: list[Mapping[str, 
                 ),
                 importance_score=float(evidence["importance_score"]),
                 excerpt=evidence["excerpt"],
+                context_id=evidence.get("context_id", ""),
+                generated_context=evidence.get("generated_context", ""),
             )
             for evidence in evidence_rows
         ),
@@ -1017,6 +1084,8 @@ def _prediction_from_row(row: Mapping[str, Any], evidence_rows: list[Mapping[str
                 ),
                 importance_score=float(evidence["importance_score"]),
                 excerpt=evidence["excerpt"],
+                context_id=evidence.get("context_id", ""),
+                generated_context=evidence.get("generated_context", ""),
             )
             for evidence in evidence_rows
         ),

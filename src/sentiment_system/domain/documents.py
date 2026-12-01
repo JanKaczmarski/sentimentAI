@@ -155,6 +155,8 @@ class DocumentChunk:
     content: str
     processing_config_version: str = "unspecified"
     provenance: ChunkProvenance | None = None
+    context_id: str = ""
+    generated_context: str = ""
 
     def __post_init__(self) -> None:
         _require_non_empty_string("chunk_id", self.chunk_id)
@@ -163,6 +165,8 @@ class DocumentChunk:
             raise ValueError("ordinal must be a non-negative integer")
         _require_non_empty_string("content", self.content)
         _require_non_empty_string("processing_config_version", self.processing_config_version)
+        if bool(self.context_id) != bool(self.generated_context.strip()):
+            raise ValueError("generated context and artifact identity must be supplied together")
         if self.provenance is not None and self.provenance.end - self.provenance.start != len(self.content):
             raise ValueError("chunk content does not match its source span length")
 

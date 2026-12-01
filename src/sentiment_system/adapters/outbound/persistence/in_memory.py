@@ -7,6 +7,7 @@ from uuid import UUID
 from sentiment_system.application.ports.repositories import ExperimentRunRepository
 from sentiment_system.domain.accounts import UserAccount
 from sentiment_system.domain.chunking import ChunkDerivation
+from sentiment_system.domain.context import ContextArtifact
 from sentiment_system.domain.documents import DocumentChunk, SourceDocument
 from sentiment_system.domain.evaluation import EvaluationReport
 from sentiment_system.domain.investment_thesis import InvestmentThesis
@@ -83,6 +84,37 @@ class InMemoryChunkDerivationRepository:
         self._embeddings[cache_key] = embedding
 
 
+class InMemoryContextRepository:
+    """Keep every failure; publish exactly one successful artifact per request key."""
+
+    def __init__(self) -> None:
+        self._artifacts: dict[str, ContextArtifact] = {}
+        self._cache: dict[str, str] = {}
+
+    def save(self, artifact: ContextArtifact) -> ContextArtifact:
+        if artifact.status == "completed":
+            cached = self.get_cached(artifact.cache_key)
+            if cached is not None:
+                return cached
+            self._cache[artifact.cache_key] = artifact.artifact_id
+        self._artifacts[artifact.artifact_id] = artifact
+        return artifact
+
+    def get(self, artifact_id: str) -> ContextArtifact | None:
+        return self._artifacts.get(artifact_id)
+
+    def get_cached(self, cache_key: str) -> ContextArtifact | None:
+        return self.get(self._cache.get(cache_key, ""))
+
+    def list_for_chunk(self, chunk_id: str) -> tuple[ContextArtifact, ...]:
+        return tuple(
+            sorted(
+                (a for a in self._artifacts.values() if a.source_chunk_id == chunk_id),
+                key=lambda a: (a.created_at, a.artifact_id),
+            )
+        )
+
+
 class InMemoryChunkRepository:
     """Store chunks by stable chunk identifier."""
 
@@ -98,7 +130,12 @@ class InMemoryChunkRepository:
         key = (chunk.document_id, chunk.processing_config_version, chunk.ordinal)
         if key in self._derivations:
             stored = self._chunks[self._derivations[key]]
-            if stored.content != chunk.content or stored.provenance != chunk.provenance:
+            if (
+                stored.content != chunk.content
+                or stored.provenance != chunk.provenance
+                or stored.context_id != chunk.context_id
+                or stored.generated_context != chunk.generated_context
+            ):
                 raise ValueError("immutable chunk derivation conflict")
             return stored
         self._chunks.setdefault(chunk.chunk_id, chunk)
