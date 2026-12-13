@@ -27,3 +27,8 @@ output "ssm_command" {
   description = "Keyless shell command via AWS Systems Manager Session Manager."
   value       = "aws ssm start-session --region ${var.aws_region} --target ${aws_instance.service.id}"
 }
+
+output "github_deploy_role_arn" {
+  description = "IAM role ARN to store as AWS_DEPLOY_ROLE_ARN in GitHub Actions secrets when github_deploy_repo is set."
+  value       = var.github_deploy_repo != "" ? aws_iam_role.github_deploy[0].arn : "Set github_deploy_repo to create the GitHub OIDC deploy role."
+}

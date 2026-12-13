@@ -1,0 +1,112 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch name to deploy (defaults to the workflow branch)"
+        required: false
+        default: ""
+
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy via AWS SSM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AWS_REGION: ${{ secrets.AWS_REGION || 'eu-central-1' }}
+      EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      DEPLOY_REF: ${{ inputs.ref || github.ref_name }}
+
+    steps:
+      - name: Validate deployment configuration
+        run: |
+          if [ -z "$AWS_DEPLOY_ROLE_ARN" ] || [ -z "$EC2_INSTANCE_ID" ]; then
+            echo "::error::Missing AWS_DEPLOY_ROLE_ARN or EC2_INSTANCE_ID repository secret."
+            exit 1
+          fi
+          if ! printf '%s' "$DEPLOY_REF" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+            echo "::error::Invalid DEPLOY_REF: $DEPLOY_REF"
+            exit 1
+          fi
+          echo "Deploying branch '$DEPLOY_REF' to instance '$EC2_INSTANCE_ID' in '$AWS_REGION'"
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Trigger Git pull and Docker rebuild via AWS SSM
+        id: ssm
+        run: |
+          INNER=$(printf 'set -euo pipefail; cd /opt/sentiment-system; git fetch origin %q; git checkout -B %q origin/%q; docker compose -f compose.yaml -f infra/deploy/compose.deploy.yaml up --build -d --no-deps --wait app; git rev-parse --short HEAD; docker ps --format "table {{.Names}}\t{{.Status}}"' "$DEPLOY_REF" "$DEPLOY_REF" "$DEPLOY_REF")
+          CMD=$(printf 'su - ubuntu -c %q' "$INNER")
+          PARAMS=$(jq -nc --arg cmd "$CMD" '{commands: [$cmd]}')
+
+          COMMAND_ID=$(aws ssm send-command \
+            --region "$AWS_REGION" \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --comment "GitHub Actions deploy ${DEPLOY_REF} (${GITHUB_SHA::7})" \
+            --parameters "$PARAMS" \
+            --query "Command.CommandId" \
+            --output text)
+
+          echo "command_id=$COMMAND_ID" >> "$GITHUB_OUTPUT"
+          echo "Started SSM command: $COMMAND_ID"
+
+      - name: Wait for SSM deployment and stream output
+        run: |
+          COMMAND_ID="${{ steps.ssm.outputs.command_id }}"
+          for attempt in $(seq 1 120); do
+            STATUS=$(aws ssm get-command-invocation \
+              --region "$AWS_REGION" \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --query "Status" \
+              --output text 2>/dev/null || echo "Pending")
+            echo "[$attempt] SSM status: $STATUS"
+            case "$STATUS" in
+              Success|Failed|Cancelled|TimedOut|Cancelling)
+                break
+                ;;
+            esac
+            sleep 5
+          done
+
+          echo "=== STDOUT ==="
+          aws ssm get-command-invocation \
+            --region "$AWS_REGION" \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --query "StandardOutputContent" \
+            --output text
+
+          STDERR=$(aws ssm get-command-invocation \
+            --region "$AWS_REGION" \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --query "StandardErrorContent" \
+            --output text)
+          if [ -n "$STDERR" ] && [ "$STDERR" != "None" ]; then
+            echo "=== STDERR ==="
+            echo "$STDERR"
+          fi
+
+          if [ "$STATUS" != "Success" ]; then
+            echo "::error::SSM deployment finished with status: $STATUS"
+            exit 1
+          fi

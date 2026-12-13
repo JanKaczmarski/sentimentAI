@@ -79,3 +79,15 @@ variable "domain_name" {
   type        = string
   default     = ""
 }
+
+variable "github_deploy_repo" {
+  description = "Optional GitHub repository (owner/name) allowed to trigger keyless AWS SSM deployments via GitHub Actions OIDC. Leave empty to skip creating OIDC/IAM deploy resources."
+  type        = string
+  default     = ""
+}
+
+variable "github_deploy_branches" {
+  description = "Branch names allowed to assume the GitHub Actions OIDC deploy role."
+  type        = list(string)
+  default     = ["main"]
+}
