@@ -125,7 +125,8 @@ class Prediction:
             _require_non_empty_string("rule_version", self.rule_version)
         object.__setattr__(self, "run_metadata", _freeze_secret_free_mapping(self.run_metadata))
         object.__setattr__(self, "thesis_parameters", _freeze_secret_free_mapping(self.thesis_parameters))
-        if self.prediction_id == "":
+        ranking = self.run_metadata.get("evidence_ranking")
+        if self.prediction_id == "" or ranking is not None:
             identity = [
                 self.company,
                 self.as_of.isoformat(),
@@ -136,7 +137,28 @@ class Prediction:
                 self.rule_version,
                 _plain_value(self.thesis_parameters),
             ]
-            object.__setattr__(self, "prediction_id", sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest())
+            if ranking is not None and not isinstance(ranking, Mapping):
+                raise ValueError("ranking artifact must be a mapping")
+            if isinstance(ranking, Mapping):
+                artifact = {key: _plain_value(value) for key, value in ranking.items() if key != "artifact_id"}
+                digest = sha256(
+                    json.dumps(artifact, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+                ).hexdigest()
+                if ranking.get("artifact_id") != digest:
+                    raise ValueError("ranking artifact identity does not match its content")
+                if tuple(ranking.get("selected_ids", ())) != tuple(e.chunk_id for e in self.evidence):
+                    raise ValueError("ranking selection must match displayed evidence")
+                if (ranking.get("run_id"), ranking.get("company"), ranking.get("as_of")) != (
+                    self.run_id,
+                    self.company,
+                    self.as_of.isoformat(),
+                ):
+                    raise ValueError("ranking artifact must belong to this prediction")
+                identity.append({"evidence_ranking": digest})
+            prediction_id = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+            if ranking is not None and self.prediction_id not in {"", prediction_id}:
+                raise ValueError("ranked prediction identity does not match its presentation")
+            object.__setattr__(self, "prediction_id", prediction_id)
         _require_non_empty_string("prediction_id", self.prediction_id)
 
     @property

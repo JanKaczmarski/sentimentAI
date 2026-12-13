@@ -50,7 +50,11 @@ class QdrantVectorStore:
 
     def search(self, query: VectorQuery) -> tuple[VectorMatch, ...]:
         """Search with company, as-of, and soft-exclusion filters applied server-side."""
-        self._ensure_collection(len(query.embedding))
+        if query.chunk_ids == ():
+            return ()
+        if not self._client.collection_exists(self._collection_name):
+            return ()
+        self._check_dimension(len(query.embedding))
         response = self._client.query_points(
             collection_name=self._collection_name,
             query=list(query.embedding),
@@ -117,6 +121,9 @@ class QdrantVectorStore:
                 vectors_config=models.VectorParams(size=dimension, distance=models.Distance.COSINE),
             )
             return
+        self._check_dimension(dimension)
+
+    def _check_dimension(self, dimension: int) -> None:
         collection = self._client.get_collection(self._collection_name)
         configured_vectors = collection.config.params.vectors
         configured_dimension = getattr(configured_vectors, "size", None)
@@ -143,7 +150,23 @@ def _payload(embedded: EmbeddedChunk) -> dict[str, Any]:
 
 
 def _query_filter(query: VectorQuery) -> models.Filter | None:
-    conditions: list[models.FieldCondition | models.Filter] = []
+    conditions: list[models.FieldCondition | models.Filter | models.HasIdCondition] = []
+    if query.chunk_ids is not None:
+        conditions.append(
+            models.HasIdCondition(
+                has_id=[str(uuid5(NAMESPACE_URL, f"sentiment-system/chunk/{chunk_id}")) for chunk_id in query.chunk_ids]
+            )
+        )
+    if query.published_before is not None or query.published_from is not None:
+        conditions.append(
+            models.FieldCondition(
+                key="published_at_ordinal",
+                range=models.Range(
+                    lt=query.published_before.toordinal() if query.published_before else None,
+                    gte=query.published_from.toordinal() if query.published_from else None,
+                ),
+            )
+        )
     if query.processing_config_version is not None:
         conditions.append(
             models.FieldCondition(
