@@ -1,0 +1,75 @@
+# Production-style single-host override on top of the root compose.yaml.
+# Usage on the EC2 host (from the repo root):
+#   docker compose -f compose.yaml -f infra/deploy/compose.deploy.yaml up --build -d postgres qdrant app caddy
+# Add prometheus grafana to the command if you also want the monitoring stack running.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: infra/deploy/Dockerfile.cpu
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://localhost:8000/health")
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 240s
+    ports: !reset
+      - "127.0.0.1:8000:8000"
+    environment:
+      # On a cloud VM without host Ollama, default to local SentenceTransformer or override in .env (e.g. mock for smoke tests).
+      EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-local}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+
+  postgres:
+    restart: unless-stopped
+    ports: !reset
+      - "127.0.0.1:5432:5432"
+
+  qdrant:
+    restart: unless-stopped
+    ports: !reset
+      - "127.0.0.1:6333:6333"
+
+  prometheus:
+    restart: unless-stopped
+    ports: !reset
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    restart: unless-stopped
+    ports: !reset
+      - "127.0.0.1:3000:3000"
+
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env (e.g. your-name.duckdns.org or <ip>.sslip.io)}
+      SERVICE_API_KEY: ${SERVICE_API_KEY:?Set SERVICE_API_KEY in .env to protect the exposed endpoint}
+      UI_BASIC_AUTH_USER: ${UI_BASIC_AUTH_USER:?Set UI_BASIC_AUTH_USER in .env for browser access}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
+  hf_cache:
