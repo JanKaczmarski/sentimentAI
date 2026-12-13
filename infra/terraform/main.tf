@@ -147,6 +147,10 @@ resource "aws_instance" "service" {
   tags = {
     Name = "${var.project_name}-host"
   }
+
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
 
 resource "aws_eip" "service" {
@@ -158,4 +162,74 @@ resource "aws_eip" "service" {
   tags = {
     Name = "${var.project_name}-eip"
   }
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  count = var.github_deploy_repo != "" ? 1 : 0
+
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+  thumbprint_list = [
+    "6938fd4d98bab03faadb97b34396831e3780aea1",
+    "1c58a3a8518e8759bf075b76b750d4f2df264fcd",
+  ]
+}
+
+data "aws_iam_policy_document" "github_deploy_assume_role" {
+  count = var.github_deploy_repo != "" ? 1 : 0
+
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github[0].arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = [for branch in var.github_deploy_branches : "repo:${var.github_deploy_repo}:ref:refs/heads/${branch}"]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_deploy" {
+  count = var.github_deploy_repo != "" ? 1 : 0
+
+  name               = "${var.project_name}-github-deploy-role"
+  assume_role_policy = data.aws_iam_policy_document.github_deploy_assume_role[0].json
+}
+
+data "aws_iam_policy_document" "github_deploy_ssm" {
+  count = var.github_deploy_repo != "" ? 1 : 0
+
+  statement {
+    sid     = "AllowSendCommandToServiceInstance"
+    actions = ["ssm:SendCommand"]
+    resources = [
+      aws_instance.service.arn,
+      "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript",
+    ]
+  }
+
+  statement {
+    sid       = "AllowReadCommandStatus"
+    actions   = ["ssm:GetCommandInvocation", "ssm:ListCommandInvocations"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "github_deploy_ssm" {
+  count = var.github_deploy_repo != "" ? 1 : 0
+
+  name   = "${var.project_name}-github-deploy-ssm"
+  role   = aws_iam_role.github_deploy[0].id
+  policy = data.aws_iam_policy_document.github_deploy_ssm[0].json
 }

@@ -106,22 +106,18 @@ ssh ubuntu@<PUBLIC_IP> \
   "cd /opt/sentiment-system && git fetch origin && git checkout -B main origin/main && docker compose -f compose.yaml -f infra/deploy/compose.deploy.yaml up --build -d --no-deps --wait app"
 ```
 
-### Automated CD from GitHub Actions (Recommended: AWS SSM, no public SSH)
+### Automated CD from GitHub Actions (Keyless OIDC + AWS SSM)
 
-Because the Terraform stack already attaches `AmazonSSMManagedInstanceCore` to the EC2 instance, a GitHub Actions workflow on `push` to `main` (or `workflow_dispatch`) can deploy **without opening port 22 (`SSH`) to GitHub runner IP ranges**:
+This repository includes `.github/workflows/deploy.yml`, which automatically deploys on `push` to `main` (and supports manual `workflow_dispatch` runs) **without opening port 22 (`SSH`) to GitHub runner IP ranges**:
 
-1. Create a scoped IAM role (GitHub OIDC) or IAM user with `ssm:SendCommand` / `ssm:GetCommandInvocation` limited to the EC2 instance ARN.
-2. Store `AWS_REGION`, `EC2_INSTANCE_ID`, and the IAM credentials (or OIDC role ARN) in GitHub Repository Secrets.
-3. Run the same pull + rebuild command via AWS Systems Manager:
+1. In `infra/terraform/terraform.tfvars`, set `github_deploy_repo = "<owner>/<repo>"` (and `github_deploy_branches = ["main"]`), then run `terraform apply`.
+2. Add two Repository Secrets in GitHub (*Settings → Secrets and variables → Actions*):
+   - `AWS_DEPLOY_ROLE_ARN` — from `terraform output -raw github_deploy_role_arn`
+   - `EC2_INSTANCE_ID` — from `terraform output -raw instance_id`
+   - *(optional)* `AWS_REGION` — defaults to `eu-central-1`
+3. Merge to `main` (or trigger **Actions → Deploy to EC2 → Run workflow**). The workflow assumes the scoped OIDC role and executes `git fetch` + `docker compose up --build -d --no-deps --wait app` via AWS Systems Manager (`AWS-RunShellScript`).
 
-```bash
-aws ssm send-command \
-  --instance-ids "$EC2_INSTANCE_ID" \
-  --document-name "AWS-RunShellScript" \
-  --parameters 'commands=["su - ubuntu -c \"cd /opt/sentiment-system && git pull --ff-only && docker compose -f compose.yaml -f infra/deploy/compose.deploy.yaml up --build -d --no-deps --wait app\""]'
-```
-
-> Avoid opening SSH (`22/tcp`) to `0.0.0.0/0` just for GitHub runners; prefer AWS SSM or ephemeral Security Group rules if SSH is ever required.
+> Avoid opening SSH (`22/tcp`) to `0.0.0.0/0` for GitHub runners; the OIDC role only grants `ssm:SendCommand` to this single EC2 instance.
 
 ## 7. Teardown
 
