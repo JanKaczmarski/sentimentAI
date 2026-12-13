@@ -15,6 +15,7 @@ from sentiment_system.application.use_cases.personalize_snapshots import (
     MissingSnapshotError,
     PersonalizeSnapshots,
 )
+from sentiment_system.application.use_cases.rank_prediction_evidence import RankPredictionEvidence
 from sentiment_system.domain.accounts import UserAccount
 from sentiment_system.domain.predictions import Prediction, SnapshotWindow
 
@@ -47,6 +48,8 @@ class GeneratePrediction:
         snapshots: SnapshotRepository,
         predictions: PredictionRepository,
         runs: ExperimentRunRepository,
+        *,
+        evidence_ranker: RankPredictionEvidence | None = None,
     ) -> None:
         self._accounts = accounts
         self._theses = theses
@@ -54,6 +57,7 @@ class GeneratePrediction:
         self._predictions = predictions
         self._runs = runs
         self._personalize = PersonalizeSnapshots(snapshots)
+        self._evidence_ranker = evidence_ranker
 
     def execute(
         self,
@@ -147,6 +151,8 @@ class GeneratePrediction:
                 },
             },
         )
+        if self._evidence_ranker is not None:
+            prediction = self._evidence_ranker.execute(prediction, run=latest)
         self._predictions.save(prediction)
         return prediction
 

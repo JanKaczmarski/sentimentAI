@@ -31,7 +31,14 @@ class InMemoryVectorStore:
             raise ValueError("query embedding has a different dimension")
 
         matches = []
+        eligible_ids = set(query.chunk_ids) if query.chunk_ids is not None else None
         for embedded in self._chunks.values():
+            if eligible_ids is not None and embedded.chunk.chunk_id not in eligible_ids:
+                continue
+            if query.published_before is not None and embedded.published_at >= query.published_before:
+                continue
+            if query.published_from is not None and embedded.published_at < query.published_from:
+                continue
             if (
                 query.processing_config_version is not None
                 and embedded.chunk.processing_config_version != query.processing_config_version

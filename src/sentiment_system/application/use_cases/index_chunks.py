@@ -68,7 +68,8 @@ class IndexChunks:
         """Return the total indexed count, retaining the existing batch contract."""
         return self.execute_with_counts(chunks).indexed_chunk_count
 
-    def _chunk_fingerprint(self, chunk: DocumentChunk) -> str | None:
+    def chunk_fingerprint(self, chunk: DocumentChunk) -> str | None:
+        """Expose the exact encoding identity for retrieval compatibility checks."""
         if not chunk.context_id:
             return self.embedding_fingerprint
         return sha256(
@@ -128,7 +129,7 @@ class IndexChunks:
                     and point.company == document.company
                     and point.published_at == document.published_at
                     and point.dimension > 0
-                    and point.embedding_fingerprint == self._chunk_fingerprint(chunk)
+                    and point.embedding_fingerprint == self.chunk_fingerprint(chunk)
                 ):
                     reused += 1
                     if point.excluded != excluded:
@@ -145,7 +146,7 @@ class IndexChunks:
                             else chunk.model_input
                         ),
                         excluded=excluded,
-                        embedding_fingerprint=self._chunk_fingerprint(chunk),
+                        embedding_fingerprint=self.chunk_fingerprint(chunk),
                     )
                 )
             self._vector_store.upsert(tuple(embedded_chunks))

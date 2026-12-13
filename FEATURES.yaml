@@ -2035,7 +2035,7 @@ features:
 
   - id: FEAT-031
     title: "Contextualize individual chunks for indexing and scoring"
-    status: in_review
+    status: complete
     priority: high
     depends_on:
       - FEAT-011
@@ -2109,6 +2109,7 @@ features:
           - "Composed failure tests link failed runs to immutable context artifacts. scripts/review_chunk_context.py exports development-only source-linked review packets; test_review_records_unsupported_claims_separately_from_original_evidence records invented period/magnitude claims separately from source quotations."
     implementation_notes:
       - "2026-12-01 author explicitly selected implementation after approving one target chunk per request. Runtime identities come from the configured scoring model's actual tokenizer/chat template and embedding tokenizer; decision 0023 fixes input selection, caching, failure review and independent standard/contextual encoding."
+      - "Reconciled for FEAT-033: PR #63 merged into develop at 92b955abddfb3503847f2e6cffbf8f936833cbba, an ancestor of the FEAT-033 review branch."
       - "Implemented on feat/031-chunk-contextualization from origin/develop b803f32. Append-only migration 0014 preserves historical records; contextual descriptions have distinct chunk/processing/vector identities. RAG_VARIANT=standard remains the default; contextual ingestion is synchronous pending FEAT-032."
       - "TDD observed the missing workflow/repository import first. Integration checks subsequently caught missing API evidence translation and the old upgrade assertion's inability to accommodate additive columns; both are corrected while preserving original values."
       - "Verification passed: black/isort checks, Ruff, mypy (107 source files), compileall, build, pip-audit (no known audited dependency vulnerabilities), governance, lock, Compose configuration and diff checks. Full suite with isolated PostgreSQL and real local context smoke: 476 passed, 22 skipped. Skips are optional external-cache/previous sealed-artifact/Qdrant-server checks and the memory-only branch of the explicitly durable test; real PostgreSQL and actual Qdrant-client local contracts executed."
@@ -2174,7 +2175,7 @@ features:
 
   - id: FEAT-033
     title: "Retrieve and rerank evidence against an explicit financial objective"
-    status: proposed
+    status: in_review
     priority: medium
     depends_on:
       - FEAT-010
@@ -2204,8 +2205,10 @@ features:
         description: "Objective version, model/tokenizer identity, candidate limits, vector and reranker scores, selected/suppressed IDs, deterministic tie-breaking and fallback provenance reconstruct the displayed evidence; retrieval relevance is not substituted for LLM financial importance."
     architecture:
       layers:
+        - domain
         - application
         - adapters
+        - bootstrap
       ports:
         - embeddings
         - vector_store
@@ -2215,6 +2218,7 @@ features:
       - "decisions/0005-aggregation-and-personalization-rules.md"
       - "decisions/0006-reproducible-research-and-runtime-contract.md"
       - "decisions/0021-structure-aware-contextual-retrieval.md"
+      - "decisions/0024-financial-evidence-ranking.md"
     verification:
       required_test_levels:
         - unit
@@ -2222,8 +2226,33 @@ features:
         - integration
       required_checks: *code_checks
     blocked_reason: null
-    completion_evidence: []
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_rank_prediction_evidence.py::test_ranking_selects_original_quotes_deduplicates_and_preserves_every_calculated_value proves display changes preserve every calculated value."
+          - "tests/integration/test_evidence_ranking.py::test_ranked_predictions_and_fallbacks_preserve_same_run_values_and_immutable_history passes in standard/contextual modes with memory and real PostgreSQL, unchanged snapshots and scoring forbidden during prediction."
+          - "tests/integration/test_evidence_ranking.py::test_real_local_cosine_search_and_reranker_work_together_without_an_llm_call passed with actual local 768-dimensional nomic embeddings and the pinned cross-encoder: three candidates, two displayed passages, one duplicate suppressed."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "Application tests cover embedding/vector/reranker exceptions, malformed outputs, explicit complete-pair overflow, no compatible candidates, and partial incompatible results; fallbacks retain original evidence order and safe reasons."
+          - "tests/contract/ports/test_evidence_reranker.py verifies lazy local operation, missing/corrupt pinned files, exact tokenizer budgets, no truncated inference and actual offline model scoring."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_rank_prediction_evidence.py::test_untrusted_vector_results_never_become_displayed_evidence rejects cross-company, future, unknown-run, processing/context, invented-content and invalid-score results. Legacy/missing source scope falls back before model calls; same-run SQL scores remain authoritative over mutable vector exclusions."
+          - "tests/contract/ports/test_evidence_vector_filters.py verifies exact eligible-ID and strict publication filtering before top-k in memory and actual Qdrant-client in-process storage, including read-only empty search."
+          - "The composed API includes deliberately misleading thesis free text; the financial objective contains only the approved template and canonical company."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "Content-addressed run_metadata.evidence_ranking retains objective, model/tokenizer/file/dependency identities, limits, original/eligible/candidate/selected/suppressed IDs, source hashes, vector/reranker scores, input measurements, tie rules and fallbacks. Domain validation verifies artifacts and presentation identities on durable reload."
+          - "Configuration/outcome identity, corrupt reload and different-source-header regressions pass; real PostgreSQL history round-trips preserve exact ranking artifacts/quotations/order after container reconstruction with embeddings forbidden."
+          - "scripts/probe_evidence_reranker.py exported the immutable external feat033-readiness-v1 bundle; report SHA-256 5d084599a60126a93f5d360b834fb57108695090b3ec93e308d2500b0bcb6551. Decision 0024 records inspected successes and limitations, not a retrieval-quality performance claim."
     implementation_notes:
+      - "2026-12-01 author selected FEAT-033 and approved implementation of the explained automatic financial-objective workflow. Decision 0024 records real local model readiness on 42 development-only windows, pinned model/tokenizer, 64 candidates/10 displayed items, conservative identical-structured-passage deduplication, strict compatibility and immutable presentation identity. Domain/bootstrap responsibilities are explicit; existing JSON prediction metadata avoids a SQL migration."
+      - "Implemented locally on feat/033-evidence-ranking from develop 92b955a. TDD first observed missing application port/workflow imports, then added adapter, filtering, API, durable-history and real-local-provider coverage. No dependency or research-corpus changes; the source-linked readiness bundle is a new external artifact."
+      - "Initial delivery verification: 514 passed and 23 skipped with isolated PostgreSQL and the real retrieval/reranker smoke enabled. Black/isort, Ruff, mypy, compileall, build, pip-audit, governance, lock, Compose configuration and diff checks passed."
+      - "The existing PostgreSQL numeric columns can normalize the final binary-float ULP on reload; history tests allow that existing representation effect while requiring exact ranking artifacts and evidence. Same-run in-memory calculation values are unchanged. Authoritative evidence verification currently uses existing per-chunk repository methods; bulk-query optimization is a possible operational follow-up for large windows."
+      - "Provision the pinned local model explicitly with scripts.prepare_evidence_reranker and set EVIDENCE_RERANKER_PATH (inside /data for Compose). Missing/incompatible artifacts fail back to original ordering. The bounded model probe records weak table/relevant-passage rankings; independent empirical quality evaluation remains FEAT-042. See docs/FEAT_033_DELIVERY.md and the local runbook."
+      - "Review branch integrates the implementation on updated origin/develop. Publication verification results are recorded in the pull request."
       - "2026-11-30 scope revision: retrieval plus explicit query/passage reranking replaces unspecified vector-only ordering. Returned to proposed for readiness review of the concrete local model, objective, candidate limits and deduplication policy; FEAT-042 subsequently evaluates the integrated variants on a separate development confirmation set."
       - "Scoped deliberately narrow: explainability/display only. A retrieval-bounded aggregation variant was considered and intentionally deferred pending an explicit decision update if the team later wants to pre-register and evaluate it."
       - "2026-10-19 audit: QdrantVectorStore.search exists and is tested, but prediction/scoring composition does not invoke search. Current evidence is sorted by importance/recency only, with no semantic reranking, deduplication or ranking provenance."

@@ -59,6 +59,9 @@ class VectorQuery:
     include_excluded: bool = False
     limit: int = 10
     processing_config_version: str | None = None
+    chunk_ids: tuple[str, ...] | None = None
+    published_before: date | None = None
+    published_from: date | None = None
 
     def __post_init__(self) -> None:
         _validate_embedding(self.embedding)
@@ -72,6 +75,17 @@ class VectorQuery:
             raise ValueError("limit must be a positive integer")
         if self.processing_config_version is not None and not self.processing_config_version.strip():
             raise ValueError("processing_config_version must be nonempty when provided")
+        if self.chunk_ids is not None and (
+            not isinstance(self.chunk_ids, tuple)
+            or any(not isinstance(value, str) or not value.strip() for value in self.chunk_ids)
+        ):
+            raise ValueError("chunk_ids must be a tuple of nonempty identifiers")
+        for value in (self.published_before, self.published_from):
+            if value is not None and not isinstance(value, date):
+                raise ValueError("publication bounds must be dates")
+        if self.published_before is not None and self.published_from is not None:
+            if self.published_from >= self.published_before:
+                raise ValueError("publication bounds must describe a nonempty interval")
 
 
 @dataclass(frozen=True, slots=True)
