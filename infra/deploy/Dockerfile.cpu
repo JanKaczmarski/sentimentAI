@@ -19,7 +19,7 @@ RUN mkdir -p src/sentiment_system && touch src/sentiment_system/__init__.py \
  && uv venv /app/.venv \
  && uv pip install --python /app/.venv/bin/python --no-cache --no-config \
       --index-url https://pypi.org/simple \
-      "setuptools>=84.1.0" "filelock>=4.2.1" fsspec jinja2 networkx sympy typing-extensions \
+      "setuptools>=84.1.0" "filelock>=4.3.0" fsspec jinja2 networkx sympy typing-extensions \
  && uv pip install --python /app/.venv/bin/python --no-cache --no-config \
       --index-url https://download.pytorch.org/whl/cpu --no-deps \
       "torch>=2.6,<3" \
