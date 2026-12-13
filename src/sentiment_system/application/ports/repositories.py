@@ -3,8 +3,12 @@
 from datetime import date
 from typing import Protocol, runtime_checkable
 
+from sentiment_system.application.ports.embeddings import Embedding
 from sentiment_system.domain.accounts import UserAccount
+from sentiment_system.domain.chunking import ChunkDerivation
+from sentiment_system.domain.context import ContextArtifact
 from sentiment_system.domain.documents import DocumentChunk, SourceDocument
+from sentiment_system.domain.evaluation import EvaluationReport
 from sentiment_system.domain.investment_thesis import InvestmentThesis
 from sentiment_system.domain.predictions import (
     CompanySentimentSnapshot,
@@ -19,8 +23,8 @@ from sentiment_system.domain.scoring import ChunkScoreRecord
 class DocumentRepository(Protocol):
     """Persist and query normalized source documents."""
 
-    def save(self, document: SourceDocument) -> None:
-        """Insert or replace a document by its stable identifier."""
+    def save(self, document: SourceDocument) -> SourceDocument:
+        """Persist immutably and return its canonical stored derivation/legacy identity."""
 
     def get(self, document_id: str) -> SourceDocument | None:
         """Return one document by identifier."""
@@ -33,14 +37,38 @@ class DocumentRepository(Protocol):
 class ChunkRepository(Protocol):
     """Persist and query document chunks."""
 
-    def save(self, chunk: DocumentChunk) -> None:
-        """Insert or replace a chunk by its stable identifier."""
+    def save(self, chunk: DocumentChunk) -> DocumentChunk:
+        """Insert an immutable chunk; identical writes are idempotent, conflicts fail."""
 
     def get(self, chunk_id: str) -> DocumentChunk | None:
         """Return one chunk by identifier."""
 
     def list_for_document(self, document_id: str) -> tuple[DocumentChunk, ...]:
         """Return chunks in ordinal order."""
+
+
+class ChunkDerivationRepository(Protocol):
+    """Immutable processing ledgers and content-addressed real boundary vectors."""
+
+    def save(self, derivation: ChunkDerivation) -> None: ...
+
+    def get(self, document_id: str, processing_config_version: str) -> ChunkDerivation | None: ...
+
+    def get_embedding(self, cache_key: str) -> Embedding | None: ...
+
+    def save_embedding(self, cache_key: str, embedding: Embedding) -> None: ...
+
+
+class ContextRepository(Protocol):
+    """Append-only attempts; first completed result per cache key is canonical."""
+
+    def save(self, artifact: ContextArtifact) -> ContextArtifact: ...
+
+    def get(self, artifact_id: str) -> ContextArtifact | None: ...
+
+    def get_cached(self, cache_key: str) -> ContextArtifact | None: ...
+
+    def list_for_chunk(self, chunk_id: str) -> tuple[ContextArtifact, ...]: ...
 
 
 @runtime_checkable
@@ -51,7 +79,7 @@ class ChunkScoreRepository(Protocol):
         """Insert one score for a chunk and experiment run."""
 
     def list_for_chunk(self, chunk_id: str) -> tuple[ChunkScoreRecord, ...]:
-        """Return all historical scores for a chunk in run order."""
+        """Return scores by (run started_at, run_id); unlinked records sort first."""
 
 
 @runtime_checkable
@@ -121,11 +149,22 @@ class PredictionRepository(Protocol):
 
 
 @runtime_checkable
+class EvaluationReportRepository(Protocol):
+    """Persist append-only reproducible market-outcome reports."""
+
+    def save(self, report: EvaluationReport) -> None:
+        """Store an evaluation report without replacing historical evidence."""
+
+    def get(self, report_id: str) -> EvaluationReport | None:
+        """Return one report by its stable identifier."""
+
+
+@runtime_checkable
 class ExperimentProvenanceRepository(Protocol):
     """Persist secret-free experiment provenance by run identifier."""
 
     def save(self, provenance: ExperimentProvenance) -> None:
-        """Insert or replace provenance by run identifier."""
+        """Insert/update explicitly started artifacts; retain finalized and legacy provenance."""
 
     def get(self, run_id: str) -> ExperimentProvenance | None:
         """Return provenance for one run."""
@@ -140,3 +179,6 @@ class ExperimentRunRepository(Protocol):
 
     def get(self, run_id: str) -> ExperimentRun | None:
         """Return one run by identifier."""
+
+    def list_runs(self) -> tuple[ExperimentRun, ...]:
+        """Return runs by (started_at, run_id), including failed/unfinished runs."""

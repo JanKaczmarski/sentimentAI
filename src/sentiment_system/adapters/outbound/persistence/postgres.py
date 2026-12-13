@@ -1,6 +1,7 @@
 """PostgreSQL persistence for auditable research records."""
 
 from collections.abc import Mapping
+from dataclasses import asdict
 from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -14,6 +15,7 @@ from sentiment_system.application.ports.repositories import (
     ChunkRepository,
     ChunkScoreRepository,
     DocumentRepository,
+    EvaluationReportRepository,
     ExperimentProvenanceRepository,
     ExperimentRunRepository,
     InvestmentThesisRepository,
@@ -22,7 +24,16 @@ from sentiment_system.application.ports.repositories import (
     UserAccountRepository,
 )
 from sentiment_system.domain.accounts import UserAccount
-from sentiment_system.domain.documents import DocumentChunk, SourceDocument
+from sentiment_system.domain.chunking import ChunkDerivation, ProcessingSpan, fingerprint, provenance_from_dict
+from sentiment_system.domain.context import ContextArtifact
+from sentiment_system.domain.documents import DocumentChunk, SourceArtifact, SourceDocument, SourceProvenance
+from sentiment_system.domain.evaluation import (
+    EvaluationExclusion,
+    EvaluationMetric,
+    EvaluationObservation,
+    EvaluationReport,
+    EvaluationVariant,
+)
 from sentiment_system.domain.investment_thesis import (
     InvestmentHorizon,
     InvestmentStyle,
@@ -188,29 +199,67 @@ class PostgresInvestmentThesisRepository(_PostgresRepository, InvestmentThesisRe
 class PostgresDocumentRepository(_PostgresRepository, DocumentRepository):
     """Persist normalized source documents and their content hashes."""
 
-    def save(self, document: SourceDocument) -> None:
+    def save(self, document: SourceDocument) -> SourceDocument:
         with self._database.connect() as connection:
+            revision = document.source_revision_id
+            if revision is not None:
+                # Serialize one source revision, including first-time inserts, so
+                # concurrent ingestion cannot publish duplicate derivations.
+                connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (revision,))
+                connection.execute(
+                    "INSERT INTO source_revisions VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                    (revision, document.company, document.source, document.source_id, document.original_byte_sha256),
+                )
+                existing = connection.execute(
+                    "SELECT d.* FROM source_documents d JOIN document_derivations a USING (document_id) "
+                    "WHERE a.derivation_id = %s",
+                    (document.derivation_id,),
+                ).fetchone()
+                if existing is not None:
+                    stored = _document_from_row(existing)
+                    _require_same_document_content(stored, document)
+                    self._record_membership(connection, stored.document_id, document)
+                    return stored
             connection.execute(
                 """
                 INSERT INTO source_documents (
                     document_id, source_id, company, source, published_at,
                     document_type, raw_content, cleaned_content,
-                    raw_content_sha256, cleaned_content_sha256, manifest_version
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (document_id) DO UPDATE SET
-                    source_id = EXCLUDED.source_id,
-                    company = EXCLUDED.company,
-                    source = EXCLUDED.source,
-                    published_at = EXCLUDED.published_at,
-                    document_type = EXCLUDED.document_type,
-                    raw_content = EXCLUDED.raw_content,
-                    cleaned_content = EXCLUDED.cleaned_content,
-                    raw_content_sha256 = EXCLUDED.raw_content_sha256,
-                    cleaned_content_sha256 = EXCLUDED.cleaned_content_sha256,
-                    manifest_version = EXCLUDED.manifest_version
+                    raw_content_sha256, source_raw_sha256, cleaned_content_sha256,
+                    manifest_version, manifest_provenance, source_artifact, cleaning_version, source_revision_id
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (document_id) DO NOTHING
                 """,
                 _document_values(document),
             )
+            stored = _document_from_row(
+                connection.execute(
+                    "SELECT * FROM source_documents WHERE document_id = %s",
+                    (document.document_id,),
+                ).fetchone()
+            )
+            _require_same_document_content(stored, document)
+            if revision is not None:
+                connection.execute(
+                    "INSERT INTO document_derivations VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                    (document.derivation_id, stored.document_id),
+                )
+            self._record_membership(connection, stored.document_id, document)
+            return stored
+
+    @staticmethod
+    def _record_membership(connection: Any, document_id: str, document: SourceDocument) -> None:
+        provenance = _source_provenance_json(document.provenance)
+        connection.execute(
+            "INSERT INTO document_manifest_memberships VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+            (document_id, document.manifest_version, Jsonb(provenance)),
+        )
+        existing = connection.execute(
+            "SELECT provenance FROM document_manifest_memberships WHERE document_id = %s AND manifest_version = %s",
+            (document_id, document.manifest_version),
+        ).fetchone()
+        if existing["provenance"] != provenance:
+            raise ValueError("immutable manifest membership conflict")
 
     def get(self, document_id: str) -> SourceDocument | None:
         with self._database.connect() as connection:
@@ -232,20 +281,15 @@ class PostgresDocumentRepository(_PostgresRepository, DocumentRepository):
 class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
     """Persist stable document chunks and their processing configuration."""
 
-    def save(self, chunk: DocumentChunk) -> None:
+    def save(self, chunk: DocumentChunk) -> DocumentChunk:
         with self._database.connect() as connection:
             connection.execute(
                 """
                 INSERT INTO chunks (
                     chunk_id, document_id, ordinal, content, content_sha256,
-                    processing_config_version
-                ) VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (chunk_id) DO UPDATE SET
-                    document_id = EXCLUDED.document_id,
-                    ordinal = EXCLUDED.ordinal,
-                    content = EXCLUDED.content,
-                    content_sha256 = EXCLUDED.content_sha256,
-                    processing_config_version = EXCLUDED.processing_config_version
+                    processing_config_version, provenance, context_id, generated_context
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT DO NOTHING
                 """,
                 (
                     chunk.chunk_id,
@@ -254,8 +298,33 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                     chunk.content,
                     _content_hash(chunk.content),
                     chunk.processing_config_version,
+                    Jsonb(asdict(chunk.provenance) if chunk.provenance else {}),
+                    chunk.context_id,
+                    chunk.generated_context,
                 ),
             )
+            stored = connection.execute(
+                "SELECT * FROM chunks WHERE chunk_id = %s OR "
+                "(document_id = %s AND processing_config_version = %s AND ordinal = %s) ORDER BY chunk_id",
+                (chunk.chunk_id, chunk.document_id, chunk.processing_config_version, chunk.ordinal),
+            ).fetchall()
+            if len(stored) != 1:
+                raise ValueError("immutable chunk identity conflict")
+            canonical = _chunk_from_row(stored[0])
+            if (canonical.document_id, canonical.ordinal, canonical.content, canonical.processing_config_version) != (
+                chunk.document_id,
+                chunk.ordinal,
+                chunk.content,
+                chunk.processing_config_version,
+            ):
+                raise ValueError("immutable chunk identity conflict")
+            if (
+                canonical.provenance != chunk.provenance
+                or canonical.context_id != chunk.context_id
+                or canonical.generated_context != chunk.generated_context
+            ):
+                raise ValueError("immutable chunk provenance conflict")
+            return canonical
 
     def get(self, chunk_id: str) -> DocumentChunk | None:
         with self._database.connect() as connection:
@@ -268,6 +337,111 @@ class PostgresChunkRepository(_PostgresRepository, ChunkRepository):
                 "SELECT * FROM chunks WHERE document_id = %s ORDER BY ordinal, chunk_id", (document_id,)
             ).fetchall()
         return tuple(_chunk_from_row(row) for row in rows)
+
+
+class PostgresContextRepository(_PostgresRepository):
+    """Immutable attempts and atomic first-success publication across workers."""
+
+    def save(self, artifact: ContextArtifact) -> ContextArtifact:
+        with self._database.connect() as connection:
+            connection.execute(
+                "INSERT INTO chunk_context_artifacts VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                (
+                    artifact.artifact_id,
+                    artifact.cache_key,
+                    artifact.source_chunk_id,
+                    artifact.status,
+                    Jsonb(asdict(artifact)),
+                ),
+            )
+            row = connection.execute(
+                "SELECT artifact_id, artifact FROM chunk_context_artifacts WHERE artifact_id = %s OR "
+                "(cache_key = %s AND status = 'completed') ORDER BY artifact_id LIMIT 1",
+                (artifact.artifact_id, artifact.cache_key if artifact.status == "completed" else ""),
+            ).fetchone()
+        return self._decode(row)
+
+    @staticmethod
+    def _decode(row: Mapping[str, Any]) -> ContextArtifact:
+        artifact = ContextArtifact(**row["artifact"])
+        if artifact.artifact_id != row["artifact_id"]:
+            raise ValueError("corrupt context artifact")
+        return artifact
+
+    def get(self, artifact_id: str) -> ContextArtifact | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM chunk_context_artifacts WHERE artifact_id = %s", (artifact_id,)
+            ).fetchone()
+        return self._decode(row) if row else None
+
+    def get_cached(self, cache_key: str) -> ContextArtifact | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM chunk_context_artifacts WHERE cache_key = %s AND status = 'completed'", (cache_key,)
+            ).fetchone()
+        return self._decode(row) if row else None
+
+    def list_for_chunk(self, chunk_id: str) -> tuple[ContextArtifact, ...]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM chunk_context_artifacts WHERE source_chunk_id = %s ORDER BY artifact_id", (chunk_id,)
+            ).fetchall()
+        return tuple(sorted((self._decode(row) for row in rows), key=lambda a: (a.created_at, a.artifact_id)))
+
+
+class PostgresChunkDerivationRepository(_PostgresRepository):
+    """Append-only ledgers and checksum-verified boundary embeddings."""
+
+    def save(self, derivation: ChunkDerivation) -> None:
+        artifact = derivation.to_dict()
+        with self._database.connect() as connection:
+            connection.execute(
+                "INSERT INTO chunk_derivations VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                (derivation.document_id, derivation.processing_config_version, Jsonb(artifact)),
+            )
+            stored = connection.execute(
+                "SELECT artifact FROM chunk_derivations WHERE document_id = %s AND processing_config_version = %s",
+                (derivation.document_id, derivation.processing_config_version),
+            ).fetchone()
+            if fingerprint(stored["artifact"]) != fingerprint(artifact):
+                raise ValueError("immutable chunk derivation conflict")
+
+    def get(self, document_id: str, processing_config_version: str) -> ChunkDerivation | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT artifact FROM chunk_derivations WHERE document_id = %s AND processing_config_version = %s",
+                (document_id, processing_config_version),
+            ).fetchone()
+        if row is None:
+            return None
+        payload = row["artifact"]
+        return ChunkDerivation(
+            **{key: value for key, value in payload.items() if key != "spans"},
+            spans=tuple(ProcessingSpan(**value) for value in payload["spans"]),
+        )
+
+    def get_embedding(self, cache_key: str) -> tuple[float, ...] | None:
+        with self._database.connect() as connection:
+            row = connection.execute("SELECT * FROM boundary_embeddings WHERE cache_key = %s", (cache_key,)).fetchone()
+        if row is None:
+            return None
+        if fingerprint(row["embedding"]) != row["embedding_sha256"]:
+            raise ValueError("corrupt boundary embedding")
+        return tuple(float(value) for value in row["embedding"])
+
+    def save_embedding(self, cache_key: str, embedding: tuple[float, ...]) -> None:
+        checksum = fingerprint(embedding)
+        with self._database.connect() as connection:
+            connection.execute(
+                "INSERT INTO boundary_embeddings VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                (cache_key, Jsonb(embedding), checksum),
+            )
+            row = connection.execute(
+                "SELECT embedding_sha256 FROM boundary_embeddings WHERE cache_key = %s", (cache_key,)
+            ).fetchone()
+            if row["embedding_sha256"] != checksum:
+                raise ValueError("immutable boundary embedding conflict")
 
 
 class PostgresExperimentRunRepository(_PostgresRepository, ExperimentRunRepository):
@@ -302,6 +476,11 @@ class PostgresExperimentRunRepository(_PostgresRepository, ExperimentRunReposito
             row = connection.execute("SELECT * FROM experiment_runs WHERE run_id = %s", (run_id,)).fetchone()
         return None if row is None else _run_from_row(row)
 
+    def list_runs(self) -> tuple[ExperimentRun, ...]:
+        with self._database.connect() as connection:
+            rows = connection.execute("SELECT * FROM experiment_runs ORDER BY started_at, run_id").fetchall()
+        return tuple(_run_from_row(row) for row in rows)
+
 
 class PostgresProvenanceRepository(_PostgresRepository, ExperimentProvenanceRepository):
     """Persist secret-free provider and processing artifacts by run."""
@@ -315,7 +494,18 @@ class PostgresProvenanceRepository(_PostgresRepository, ExperimentProvenanceRepo
                     model_provider, model_name, prompt, raw_response,
                     parsed_output, thesis_parameters, created_at
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (run_id) DO NOTHING
+                ON CONFLICT (run_id) DO UPDATE SET
+                    input_source = EXCLUDED.input_source,
+                    input_version = EXCLUDED.input_version,
+                    processing_config = EXCLUDED.processing_config,
+                    model_provider = EXCLUDED.model_provider,
+                    model_name = EXCLUDED.model_name,
+                    prompt = EXCLUDED.prompt,
+                    raw_response = EXCLUDED.raw_response,
+                    parsed_output = EXCLUDED.parsed_output,
+                    thesis_parameters = EXCLUDED.thesis_parameters,
+                    created_at = EXCLUDED.created_at
+                WHERE experiment_provenance.processing_config->>'status' = 'started'
                 """,
                 (
                     provenance.run_id,
@@ -370,7 +560,13 @@ class PostgresChunkScoreRepository(_PostgresRepository, ChunkScoreRepository):
     def list_for_chunk(self, chunk_id: str) -> tuple[ChunkScoreRecord, ...]:
         with self._database.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM chunk_scores WHERE chunk_id = %s ORDER BY run_id", (chunk_id,)
+                """
+                SELECT scores.* FROM chunk_scores AS scores
+                LEFT JOIN experiment_runs AS runs ON runs.run_id = scores.run_id
+                WHERE scores.chunk_id = %s
+                ORDER BY runs.started_at NULLS FIRST, scores.run_id
+                """,
+                (chunk_id,),
             ).fetchall()
         return tuple(_score_from_row(row) for row in rows)
 
@@ -404,8 +600,9 @@ class PostgresSnapshotRepository(_PostgresRepository, SnapshotRepository):
                     """
                     INSERT INTO company_sentiment_snapshot_evidence (
                         company, as_of, window_days, run_id, evidence_rank,
-                        chunk_id, published_at, importance_score, excerpt
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        chunk_id, published_at, sentiment_score, sentiment_label,
+                        sentiment_confidence, importance_score, excerpt, context_id, generated_context
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING
                     """,
                     (
@@ -416,8 +613,13 @@ class PostgresSnapshotRepository(_PostgresRepository, SnapshotRepository):
                         rank,
                         evidence.chunk_id,
                         evidence.published_at,
+                        evidence.sentiment.score,
+                        evidence.sentiment.label.value,
+                        evidence.sentiment.confidence,
                         evidence.importance_score,
                         evidence.excerpt,
+                        evidence.context_id,
+                        evidence.generated_context,
                     ),
                 )
 
@@ -439,7 +641,8 @@ class PostgresSnapshotRepository(_PostgresRepository, SnapshotRepository):
             for row in rows:
                 evidence_rows = connection.execute(
                     """
-                    SELECT chunk_id, published_at, importance_score, excerpt
+                    SELECT chunk_id, published_at, sentiment_score, sentiment_label,
+                           sentiment_confidence, importance_score, excerpt, context_id, generated_context
                     FROM company_sentiment_snapshot_evidence
                     WHERE company = %s AND as_of = %s AND window_days = %s AND run_id = %s
                     ORDER BY evidence_rank
@@ -460,9 +663,10 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                 INSERT INTO predictions (
                     company, as_of, lookback_days, forecast_horizon_days, user_id,
                     base_score, base_label, personalized_score, personalized_label,
-                    base_confidence, personalized_confidence, confidence, reasoning, run_id
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (company, as_of, lookback_days, forecast_horizon_days, run_id) DO UPDATE SET
+                    base_confidence, personalized_confidence, confidence, reasoning, run_id,
+                    prediction_id, rule_version, run_metadata, thesis_parameters
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (prediction_id) DO UPDATE SET
                     user_id = EXCLUDED.user_id,
                     base_score = EXCLUDED.base_score,
                     base_label = EXCLUDED.base_label,
@@ -471,7 +675,10 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                     personalized_label = EXCLUDED.personalized_label,
                     personalized_confidence = EXCLUDED.personalized_confidence,
                     confidence = EXCLUDED.confidence,
-                    reasoning = EXCLUDED.reasoning
+                    reasoning = EXCLUDED.reasoning,
+                    rule_version = EXCLUDED.rule_version,
+                    run_metadata = EXCLUDED.run_metadata,
+                    thesis_parameters = EXCLUDED.thesis_parameters
                 """,
                 (
                     prediction.company,
@@ -488,6 +695,10 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                     prediction.confidence,
                     prediction.reasoning,
                     prediction.run_id,
+                    prediction.prediction_id,
+                    prediction.rule_version,
+                    _jsonb(prediction.run_metadata),
+                    _jsonb(prediction.thesis_parameters),
                 ),
             )
             for rank, evidence in enumerate(prediction.evidence, start=1):
@@ -495,8 +706,10 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                     """
                     INSERT INTO prediction_evidence (
                         company, as_of, lookback_days, forecast_horizon_days, run_id,
-                        evidence_rank, chunk_id, published_at, importance_score, excerpt
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        evidence_rank, chunk_id, published_at, sentiment_score,
+                        sentiment_label, sentiment_confidence, importance_score, excerpt, prediction_id,
+                        context_id, generated_context
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT DO NOTHING
                     """,
                     (
@@ -508,8 +721,14 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
                         rank,
                         evidence.chunk_id,
                         evidence.published_at,
+                        evidence.sentiment.score,
+                        evidence.sentiment.label.value,
+                        evidence.sentiment.confidence,
                         evidence.importance_score,
                         evidence.excerpt,
+                        prediction.prediction_id,
+                        evidence.context_id,
+                        evidence.generated_context,
                     ),
                 )
 
@@ -525,23 +744,53 @@ class PostgresPredictionRepository(_PostgresRepository, PredictionRepository):
         if as_of is not None:
             query += " AND as_of <= %s"
             parameters += (as_of,)
-        query += " ORDER BY as_of, company, lookback_days, forecast_horizon_days, run_id"
+        query += " ORDER BY as_of, company, lookback_days, forecast_horizon_days, run_id, prediction_id"
         with self._database.connect() as connection:
             rows = connection.execute(query, parameters).fetchall()
             predictions = []
             for row in rows:
                 evidence_rows = connection.execute(
                     """
-                    SELECT chunk_id, published_at, importance_score, excerpt
+                    SELECT chunk_id, published_at, sentiment_score, sentiment_label,
+                           sentiment_confidence, importance_score, excerpt, context_id, generated_context
                     FROM prediction_evidence
-                    WHERE company = %s AND as_of = %s AND lookback_days = %s
-                      AND forecast_horizon_days = %s AND run_id = %s
+                    WHERE prediction_id = %s
                     ORDER BY evidence_rank
                     """,
-                    (row["company"], row["as_of"], row["lookback_days"], row["forecast_horizon_days"], row["run_id"]),
+                    (row["prediction_id"],),
                 ).fetchall()
                 predictions.append(_prediction_from_row(row, evidence_rows))
         return tuple(predictions)
+
+
+class PostgresEvaluationReportRepository(_PostgresRepository, EvaluationReportRepository):
+    """Persist append-only evaluation reports as immutable JSON audit records."""
+
+    def save(self, report: EvaluationReport) -> None:
+        with self._database.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO evaluation_reports (
+                    report_id, created_at, corpus_manifest_version, market_snapshot_version,
+                    observations, exclusions, metrics
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (report_id) DO NOTHING
+                """,
+                (
+                    report.report_id,
+                    report.created_at,
+                    report.corpus_manifest_version,
+                    report.market_snapshot_version,
+                    Jsonb([_observation_json(item) for item in report.observations]),
+                    Jsonb([_exclusion_json(item) for item in report.exclusions]),
+                    Jsonb([_metric_json(item) for item in report.metrics]),
+                ),
+            )
+
+    def get(self, report_id: str) -> EvaluationReport | None:
+        with self._database.connect() as connection:
+            row = connection.execute("SELECT * FROM evaluation_reports WHERE report_id = %s", (report_id,)).fetchone()
+        return None if row is None else _evaluation_report_from_row(row)
 
 
 def _document_values(document: SourceDocument) -> tuple[object, ...]:
@@ -555,8 +804,13 @@ def _document_values(document: SourceDocument) -> tuple[object, ...]:
         document.raw_content,
         document.cleaned_content,
         _content_hash(document.raw_content),
+        _source_raw_hash(document),
         _content_hash(document.cleaned_content),
         document.manifest_version,
+        Jsonb(_source_provenance_json(document.provenance)),
+        Jsonb(_artifact_json(document.artifact)),
+        document.provenance.parser_version if document.provenance else document.cleaning_version,
+        document.source_revision_id,
     )
 
 
@@ -585,6 +839,44 @@ def _content_hash(content: str) -> str:
     return sha256(content.encode("utf-8")).hexdigest()
 
 
+def _source_raw_hash(document: SourceDocument) -> str | None:
+    return document.original_byte_sha256
+
+
+def _require_same_document_content(stored: SourceDocument, incoming: SourceDocument) -> None:
+    fields = ("company", "source", "source_id", "published_at", "document_type", "raw_content", "cleaned_content")
+    if any(getattr(stored, field) != getattr(incoming, field) for field in fields):
+        raise ValueError("immutable document identity/content conflict")
+    if stored.original_byte_sha256 != incoming.original_byte_sha256:
+        raise ValueError("immutable document original-byte identity conflict")
+
+
+def _artifact_json(artifact: SourceArtifact | None) -> dict[str, object]:
+    if artifact is None:
+        return {}
+    return {
+        "sha256": artifact.sha256,
+        "path": artifact.path,
+        "source_url": artifact.source_url,
+        "retrieved_at": artifact.retrieved_at.isoformat() if artifact.retrieved_at else None,
+        "form": artifact.form,
+        "form_items": list(artifact.form_items),
+    }
+
+
+def _artifact_from_json(value: Any) -> SourceArtifact | None:
+    if value == {}:
+        return None
+    return SourceArtifact(
+        sha256=value["sha256"],
+        path=value["path"],
+        source_url=value["source_url"],
+        retrieved_at=datetime.fromisoformat(value["retrieved_at"]) if value["retrieved_at"] else None,
+        form=value["form"],
+        form_items=tuple(value["form_items"]),
+    )
+
+
 def _document_from_row(row: Mapping[str, Any]) -> SourceDocument:
     return SourceDocument(
         document_id=row["document_id"],
@@ -596,7 +888,97 @@ def _document_from_row(row: Mapping[str, Any]) -> SourceDocument:
         raw_content=row["raw_content"],
         cleaned_content=row["cleaned_content"],
         manifest_version=row["manifest_version"],
+        provenance=_source_provenance_from_json(row["manifest_provenance"]),
+        artifact=_artifact_from_json(row["source_artifact"]),
+        cleaning_version=row["cleaning_version"],
     )
+
+
+def _source_provenance_json(provenance: SourceProvenance | None) -> dict[str, object]:
+    if provenance is None:
+        return {}
+    return {
+        "manifest_record_id": provenance.manifest_record_id,
+        "source_url": provenance.source_url,
+        "retrieved_at": provenance.retrieved_at.isoformat(),
+        "raw_path": provenance.raw_path,
+        "raw_sha256": provenance.raw_sha256,
+        "cleaned_path": provenance.cleaned_path,
+        "cleaned_sha256": provenance.cleaned_sha256,
+        "parser_version": provenance.parser_version,
+        "source_type": provenance.source_type,
+        "form": provenance.form,
+        "form_items": list(provenance.form_items),
+        "content_group_id": provenance.content_group_id,
+        "canonical_for_scoring": provenance.canonical_for_scoring,
+        "evaluation_member": provenance.evaluation_member,
+        "sector": provenance.sector,
+        "sector_source_url": provenance.sector_source_url,
+        "sector_retrieved_at": provenance.sector_retrieved_at.isoformat(),
+    }
+
+
+def _source_provenance_from_json(value: object) -> SourceProvenance | None:
+    if value == {}:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("stored document provenance must be an object")
+    return SourceProvenance(
+        manifest_record_id=_provenance_string(value, "manifest_record_id"),
+        source_url=_provenance_string(value, "source_url"),
+        retrieved_at=_provenance_timestamp(value, "retrieved_at"),
+        raw_path=_provenance_string(value, "raw_path"),
+        raw_sha256=_provenance_string(value, "raw_sha256"),
+        cleaned_path=_provenance_string(value, "cleaned_path"),
+        cleaned_sha256=_provenance_string(value, "cleaned_sha256"),
+        parser_version=_provenance_string(value, "parser_version"),
+        source_type=_provenance_string(value, "source_type"),
+        form=_provenance_optional_string(value, "form"),
+        form_items=_provenance_string_list(value, "form_items"),
+        content_group_id=_provenance_string(value, "content_group_id"),
+        canonical_for_scoring=_provenance_boolean(value, "canonical_for_scoring"),
+        evaluation_member=_provenance_boolean(value, "evaluation_member"),
+        sector=_provenance_string(value, "sector"),
+        sector_source_url=_provenance_string(value, "sector_source_url"),
+        sector_retrieved_at=_provenance_timestamp(value, "sector_retrieved_at"),
+    )
+
+
+def _provenance_string(value: dict[str, object], key: str) -> str:
+    item = value.get(key)
+    if not isinstance(item, str) or not item.strip():
+        raise ValueError(f"stored document provenance field {key} is required")
+    return item
+
+
+def _provenance_optional_string(value: dict[str, object], key: str) -> str | None:
+    item = value.get(key)
+    if item is None:
+        return None
+    if not isinstance(item, str) or not item.strip():
+        raise ValueError(f"stored document provenance field {key} must be a non-empty string or null")
+    return item
+
+
+def _provenance_string_list(value: dict[str, object], key: str) -> tuple[str, ...]:
+    item = value.get(key)
+    if not isinstance(item, list) or any(not isinstance(part, str) or not part.strip() for part in item):
+        raise ValueError(f"stored document provenance field {key} must be a string list")
+    return tuple(item)
+
+
+def _provenance_boolean(value: dict[str, object], key: str) -> bool:
+    item = value.get(key)
+    if not isinstance(item, bool):
+        raise ValueError(f"stored document provenance field {key} must be a boolean")
+    return item
+
+
+def _provenance_timestamp(value: dict[str, object], key: str) -> datetime:
+    try:
+        return datetime.fromisoformat(_provenance_string(value, key))
+    except ValueError as error:
+        raise ValueError(f"stored document provenance field {key} must be an ISO timestamp") from error
 
 
 def _chunk_from_row(row: Mapping[str, Any]) -> DocumentChunk:
@@ -606,6 +988,9 @@ def _chunk_from_row(row: Mapping[str, Any]) -> DocumentChunk:
         ordinal=row["ordinal"],
         content=row["content"],
         processing_config_version=row["processing_config_version"],
+        provenance=provenance_from_dict(row.get("provenance")),
+        context_id=row.get("context_id", ""),
+        generated_context=row.get("generated_context", ""),
     )
 
 
@@ -660,8 +1045,14 @@ def _snapshot_from_row(row: Mapping[str, Any], evidence_rows: list[Mapping[str, 
             PredictionEvidence(
                 chunk_id=evidence["chunk_id"],
                 published_at=evidence["published_at"],
+                sentiment=SentimentScore(
+                    score=float(evidence["sentiment_score"]),
+                    confidence=float(evidence["sentiment_confidence"]),
+                ),
                 importance_score=float(evidence["importance_score"]),
                 excerpt=evidence["excerpt"],
+                context_id=evidence.get("context_id", ""),
+                generated_context=evidence.get("generated_context", ""),
             )
             for evidence in evidence_rows
         ),
@@ -687,14 +1078,115 @@ def _prediction_from_row(row: Mapping[str, Any], evidence_rows: list[Mapping[str
             PredictionEvidence(
                 chunk_id=evidence["chunk_id"],
                 published_at=evidence["published_at"],
+                sentiment=SentimentScore(
+                    score=float(evidence["sentiment_score"]),
+                    confidence=float(evidence["sentiment_confidence"]),
+                ),
                 importance_score=float(evidence["importance_score"]),
                 excerpt=evidence["excerpt"],
+                context_id=evidence.get("context_id", ""),
+                generated_context=evidence.get("generated_context", ""),
             )
             for evidence in evidence_rows
         ),
         run_id=row["run_id"],
         reasoning=row["reasoning"],
         user_id=None if row["user_id"] is None else str(row["user_id"]),
+        prediction_id=row["prediction_id"],
+        rule_version=row["rule_version"],
+        run_metadata=row["run_metadata"],
+        thesis_parameters=row["thesis_parameters"],
+    )
+
+
+def _observation_json(observation: EvaluationObservation) -> dict[str, object]:
+    return {
+        "company": observation.company,
+        "prediction_as_of": observation.prediction_as_of.isoformat(),
+        "entry_date": observation.entry_date.isoformat(),
+        "exit_date": observation.exit_date.isoformat(),
+        "forecast_horizon_days": observation.forecast_horizon_days,
+        "variant": observation.variant.value,
+        "benchmark_mode": observation.benchmark_mode,
+        "benchmark_symbol": observation.benchmark_symbol,
+        "used_spy_fallback": observation.used_spy_fallback,
+        "predicted_score": observation.predicted_score,
+        "subject_return": observation.subject_return,
+        "benchmark_return": observation.benchmark_return,
+        "excess_return": observation.excess_return,
+    }
+
+
+def _exclusion_json(exclusion: EvaluationExclusion) -> dict[str, object]:
+    return {
+        "company": exclusion.company,
+        "prediction_as_of": exclusion.prediction_as_of.isoformat(),
+        "forecast_horizon_days": exclusion.forecast_horizon_days,
+        "reason": exclusion.reason,
+    }
+
+
+def _metric_json(metric: EvaluationMetric) -> dict[str, object]:
+    return {
+        "variant": metric.variant.value,
+        "benchmark_mode": metric.benchmark_mode,
+        "forecast_horizon_days": metric.forecast_horizon_days,
+        "observation_count": metric.observation_count,
+        "directional_sample_size": metric.directional_sample_size,
+        "directional_hit_rate": metric.directional_hit_rate,
+        "spearman_correlation": metric.spearman_correlation,
+    }
+
+
+def _evaluation_report_from_row(row: Mapping[str, Any]) -> EvaluationReport:
+    return EvaluationReport(
+        report_id=row["report_id"],
+        created_at=row["created_at"],
+        corpus_manifest_version=row["corpus_manifest_version"],
+        market_snapshot_version=row["market_snapshot_version"],
+        observations=tuple(
+            EvaluationObservation(
+                company=item["company"],
+                prediction_as_of=date.fromisoformat(item["prediction_as_of"]),
+                entry_date=date.fromisoformat(item["entry_date"]),
+                exit_date=date.fromisoformat(item["exit_date"]),
+                forecast_horizon_days=item["forecast_horizon_days"],
+                variant=EvaluationVariant(item["variant"]),
+                benchmark_mode=item["benchmark_mode"],
+                benchmark_symbol=item["benchmark_symbol"],
+                used_spy_fallback=item["used_spy_fallback"],
+                predicted_score=float(item["predicted_score"]),
+                subject_return=float(item["subject_return"]),
+                benchmark_return=float(item["benchmark_return"]),
+                excess_return=float(item["excess_return"]),
+            )
+            for item in row["observations"]
+        ),
+        exclusions=tuple(
+            EvaluationExclusion(
+                company=item["company"],
+                prediction_as_of=date.fromisoformat(item["prediction_as_of"]),
+                forecast_horizon_days=item["forecast_horizon_days"],
+                reason=item["reason"],
+            )
+            for item in row["exclusions"]
+        ),
+        metrics=tuple(
+            EvaluationMetric(
+                variant=EvaluationVariant(item["variant"]),
+                benchmark_mode=item["benchmark_mode"],
+                forecast_horizon_days=item["forecast_horizon_days"],
+                observation_count=item["observation_count"],
+                directional_sample_size=item["directional_sample_size"],
+                directional_hit_rate=(
+                    None if item["directional_hit_rate"] is None else float(item["directional_hit_rate"])
+                ),
+                spearman_correlation=(
+                    None if item["spearman_correlation"] is None else float(item["spearman_correlation"])
+                ),
+            )
+            for item in row["metrics"]
+        ),
     )
 
 

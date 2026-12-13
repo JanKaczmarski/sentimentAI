@@ -31,7 +31,8 @@ rebuilt toward this design.
 ### Functional
 
 - Store investor accounts and company/group-specific Investment Theses.
-- Ingest and normalize SEC filings and official investor-relations releases.
+- Ingest and normalize SEC filings and official investor-relations releases and
+  full earnings-call transcripts for the current META/CRM/V/DIS/WHR/T sample.
 - Store historical market prices for evaluation.
 - Calculate sentiment and importance for individual document chunks.
 - Produce 30-, 90-, and 365-day company sentiment snapshots.
@@ -62,7 +63,7 @@ network services for the thesis.
 flowchart LR
     API[REST API] --> O[Orchestrator]
     Sources[SEC + IR releases] --> I[Data Ingest]
-    Prices[Yahoo Finance prices] --> E[Evaluation]
+    Prices[Cached market-price snapshots] --> E[Evaluation]
     O --> I
     I --> P[Processing and RAG]
     P --> S[Base Scoring]
@@ -90,14 +91,14 @@ Better view:
 | Base Scoring | Uses the LLM to score chunk polarity and general importance independently of users |
 | Sentiment Aggregator | Produces document and company/window scores from weighted chunk scores |
 | Investment Thesis Engine | Applies deterministic, documented personalization rules |
-| Evaluation | Joins signals with future market data and calculates research metrics |
+| Evaluation | Joins signals with future cached market data and calculates research metrics |
 | PostgreSQL | Stores users, theses, documents, scores, predictions, runs, and provenance |
 | Qdrant | Stores persistent embeddings and searchable chunk payloads |
 | Prometheus/Grafana | Exposes and visualizes batch, retrieval, LLM, and evaluation metrics |
 
 ## Data Flow
 
-1. Ingest SEC `10-K`, `10-Q`, relevant `8-K`, and official investor-relations earnings releases.
+1. Ingest SEC `10-K`, `10-Q`, relevant `8-K`, and official investor-relations earnings releases and call transcripts.
 2. Preserve the raw document and create a separately cleaned representation.
 3. Parse source, company, publication date, document type, and content metadata.
 4. Split documents into chunks and generate real local semantic embeddings.
@@ -108,6 +109,24 @@ Better view:
 9. Apply deterministic thesis rules to produce the personalized score and label.
 10. Persist the result with source evidence, configuration, and experiment run ID.
 11. Evaluate the result against future benchmark-adjusted market returns.
+
+### Approved RAG Refinement
+
+[Decision 0021](../decisions/0021-structure-aware-contextual-retrieval.md)
+specifies the pending refinement: compare structure-aware semantic chunkers on
+cached financial sources with agent-inspected output review (FEAT-040), integrate
+the reviewed method (FEAT-041), generate separate chunk-specific descriptions for
+contextual indexing/scoring (FEAT-031), retrieve and cross-encoder-rerank displayed
+evidence against a financial objective (FEAT-033), and evaluate the variants
+independently (FEAT-042). Retrieval ranks displayed evidence; full-window scoring
+and deterministic personalization remain the underlying calculation. Display-only
+retrieval and its empirical evaluation remain target work.
+
+FEAT-031 now provides the explicit `RAG_VARIANT=contextual` ingestion/indexing/
+scoring path described in [its delivery record](FEAT_031_DELIVERY.md), retaining
+plain operation as a separate variant. Evidence exposes generated context apart
+from source quotations. Retrieval/reranking and empirical context-quality
+evaluation remain their separate features.
 
 ## Core Contracts
 
@@ -201,6 +220,7 @@ non-production and unauthenticated.
 | GET | `/companies/{companyID}/prediction` | Get personalized prediction and evidence |
 | GET | `/user/history/{userID}` | Get stored prediction history |
 | POST | `/companies/{companyID}` | Accept fixture-based company communication data |
+| POST | `/companies/{companyID}/ingest` | Prepare one company's cached documents and reuse compatible embeddings |
 | POST | `/batch/run` | Trigger an experiment or refresh batch |
 
 LLM and storage operations are internal component interfaces, not public user

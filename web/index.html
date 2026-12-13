@@ -3,126 +3,346 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Local browser console for the Sentiment System API">
-    <title>Sentiment System | Local Console</title>
-    <link rel="stylesheet" href="/ui/styles.css">
+    <meta name="description" content="Financial sentiment analysis with deterministic Investment Thesis personalization">
+    <title>SentimentAI</title>
+    <link rel="stylesheet" href="/ui/styles.css?v=10">
   </head>
   <body>
-    <div class="page-shell">
-      <header class="hero">
-        <div>
-          <p class="eyebrow">LOCAL TEST CONSOLE</p>
-          <h1>Sentiment System</h1>
-          <p class="hero-copy">A small browser workspace for the account and Investment Thesis API.</p>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/ui/">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <strong>SentimentAI</strong>
+        </a>
+        <div class="topbar-actions">
+          <a class="topbar-link" href="/docs" target="_blank" rel="noopener">API Docs</a>
+          <button id="session-trigger" class="session-pill" type="button" aria-haspopup="dialog" aria-controls="session-modal">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="connection-state">Sign In</span>
+          </button>
         </div>
-        <span id="connection-state" class="status-pill">Session not configured</span>
-      </header>
+      </div>
+    </header>
 
-      <main class="content-grid">
-        <section class="panel account-panel" aria-labelledby="account-title">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">01 / ACCESS</p>
-              <h2 id="account-title">Create an account</h2>
-            </div>
-            <span class="step-number">01</span>
-          </div>
-          <p class="muted">The API returns the key once. This console keeps it only for this browser session.</p>
-          <form id="account-form" class="stacked-form">
-            <label>
-              Email
-              <input id="account-email" name="email" type="email" autocomplete="email" placeholder="investor@example.com" required>
-            </label>
-            <label>
-              Username
-              <input id="account-username" name="username" autocomplete="username" placeholder="investor" required>
-            </label>
-            <button class="button button-primary" type="submit">Create account</button>
-          </form>
-          <div id="account-message" class="message" role="status" aria-live="polite"></div>
-          <div id="api-key-panel" class="key-panel" hidden>
-            <div>
-              <span class="field-caption">Current session key</span>
-              <code id="api-key-value"></code>
-            </div>
-            <button id="clear-session" class="button button-quiet" type="button">Clear</button>
-          </div>
-        </section>
+    <main class="workbench">
+      <!-- Compact Single-Panel Query Bar -->
+      <section class="panel toolbar-panel" aria-label="Analysis controls">
+        <form id="batch-form" class="toolbar-form" autocomplete="off">
+          <input id="batch-company" name="company" type="hidden" value="META">
 
-        <section class="panel thesis-panel" aria-labelledby="thesis-title">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">02 / PROFILE</p>
-              <h2 id="thesis-title">Investment Thesis</h2>
-            </div>
-            <span class="step-number">02</span>
+          <div class="toolbar-companies" role="group" aria-label="Company">
+            <button class="company-pill active" type="button" data-company="META" title="Meta Platforms"><strong>META</strong></button>
+            <button class="company-pill" type="button" data-company="CRM" title="Salesforce"><strong>CRM</strong></button>
+            <button class="company-pill" type="button" data-company="V" title="Visa Inc."><strong>V</strong></button>
+            <button class="company-pill" type="button" data-company="DIS" title="The Walt Disney Company"><strong>DIS</strong></button>
+            <button class="company-pill" type="button" data-company="WHR" title="Whirlpool Corp."><strong>WHR</strong></button>
+            <button class="company-pill" type="button" data-company="T" title="AT&amp;T Inc."><strong>T</strong></button>
+            <button class="company-pill" type="button" data-company="AMAT" title="Applied Materials"><strong>AMAT</strong></button>
           </div>
-          <p class="muted">Structure the investor preferences used by the personalization engine.</p>
-          <form id="thesis-form" class="stacked-form">
-            <label>
-              Companies
-              <input id="thesis-companies" name="companies" placeholder="AAPL, MSFT" required>
-              <span class="field-help">Use approved ticker symbols separated by commas.</span>
-            </label>
-            <div class="form-row">
-              <label>
-                Risk tolerance
-                <select id="risk-tolerance" name="risk_tolerance">
-                  <option value="low">Low</option>
-                  <option value="medium" selected>Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-              <label>
-                Horizon
-                <select id="investment-horizon" name="investment_horizon">
-                  <option value="short_term">Short term</option>
-                  <option value="long_term" selected>Long term</option>
-                </select>
-              </label>
+
+          <div class="toolbar-controls">
+            <div class="field">
+              <div class="field-header">
+                <label class="label-row" for="batch-as-of">
+                  Analysis Date
+                  <span class="tip" tabindex="0" role="note" aria-label="About Analysis Date" data-tip="Point-in-time cutoff: only filings and transcripts published strictly before this date are included (prevents look-ahead bias).">?</span>
+                </label>
+                <button id="reset-default-date" class="date-preset-btn" type="button" title="Reset to the pre-scored date for this company">
+                  Scored: 2026-08-28
+                </button>
+              </div>
+              <input id="batch-as-of" name="as_of" type="date" value="2026-08-28" autocomplete="off" required>
             </div>
-            <label>
-              Investment style
-              <select id="investment-style" name="investment_style">
-                <option value="passive" selected>Passive</option>
-                <option value="active">Active</option>
+
+            <label class="field">
+              <span class="label-row">
+                Dataset
+                <span class="tip" tabindex="0" role="note" aria-label="About Dataset" data-tip="Frozen Research: fixed 6-company benchmark (363 verified SEC/IR docs). Live Cache: broader local archive including extra operational filings.">?</span>
+              </span>
+              <select id="batch-scope" name="source_scope">
+                <option value="frozen" selected>Frozen Research</option>
+                <option value="operational">Live Cache</option>
               </select>
             </label>
-            <label>
-              Description <span class="optional">optional</span>
-              <textarea id="thesis-description" name="description" rows="3" placeholder="Prefer durable compounders."></textarea>
+
+            <div class="toolbar-actions">
+              <button id="load-prediction" class="btn btn-primary" type="button" title="Load already-scored analysis and apply your profile instantly (0 AI calls)">
+                Load Analysis
+              </button>
+              <button id="batch-submit" class="btn btn-outline" type="submit" title="Run AI scoring on source documents for this company and date">
+                Run AI
+              </button>
+              <span class="tip" tabindex="0" role="note" aria-label="About Run AI" data-tip="Scores every eligible excerpt with the LLM and caches the reusable base result. Takes ~1–2 min per document.">?</span>
+            </div>
+          </div>
+        </form>
+
+        <p id="batch-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Minimal Empty State -->
+      <section id="prediction-placeholder" class="panel empty-panel" aria-label="No analysis loaded">
+        <div class="empty-row">
+          <div>
+            <h1 id="prediction-title">Select a company and date to inspect sentiment.</h1>
+            <p class="empty-sub">Load a pre-scored snapshot instantly, or run AI scoring on source filings.</p>
+          </div>
+          <button id="placeholder-connect" class="btn btn-primary" type="button">Sign In</button>
+        </div>
+      </section>
+
+      <!-- Active Verdict (hidden initially) -->
+      <section id="prediction-card" class="verdict-section" hidden aria-labelledby="prediction-snapshot-title">
+        <div class="provenance-ribbon" role="region" aria-label="Analysis metadata">
+          <div class="ribbon-left">
+            <span id="prediction-company-chip" class="chip chip-strong">META</span>
+            <span id="prediction-cutoff-chip" class="chip">Before —</span>
+            <span id="prediction-scope-chip" class="chip">Frozen Research</span>
+            <span id="prediction-model-chip" class="chip">—</span>
+          </div>
+          <div class="ribbon-right">
+            <span id="prediction-run-id" class="mono-id">—</span>
+            <span id="prediction-latency-chip" class="chip chip-accent">0 AI calls</span>
+          </div>
+        </div>
+
+        <h2 id="prediction-snapshot-title" class="sr-only">Sentiment Analysis Results</h2>
+
+        <div class="stage-grid">
+          <!-- Step 1: Objective Base Sentiment -->
+          <article class="panel stage-card" aria-label="Base Sentiment">
+            <header class="stage-header">
+              <span class="label-row stage-kicker">
+                BASE SENTIMENT
+                <span class="tip" tabindex="0" role="note" aria-label="About Base Sentiment" data-tip="Step 1 (Objective): investor-independent score aggregated from AI-scored document excerpts. Computed once and reused across profiles.">?</span>
+              </span>
+              <span class="chip chip-muted">Objective · AI</span>
+            </header>
+            <div class="score-row">
+              <strong id="prediction-base-score" class="score-value num">0.00</strong>
+              <span id="prediction-base" class="sentiment-badge sentiment-neutral">● NEUTRAL</span>
+            </div>
+            <div class="polarity-meter" aria-hidden="true">
+              <div class="polarity-track">
+                <span class="polarity-zone zone-neg"></span>
+                <span class="polarity-zone zone-neu"></span>
+                <span class="polarity-zone zone-pos"></span>
+                <span class="polarity-center"></span>
+                <span id="base-marker" class="polarity-marker marker-base" style="left: 50%"></span>
+              </div>
+              <div class="polarity-scale num">
+                <span>0.0</span>
+                <span>0.5</span>
+                <span>1.0</span>
+              </div>
+            </div>
+            <dl class="meta-inline">
+              <div>
+                <dt>Confidence</dt>
+                <dd id="prediction-confidence" class="num">—</dd>
+              </div>
+              <div>
+                <dt>Window</dt>
+                <dd id="prediction-lookback" class="num">—</dd>
+              </div>
+              <div>
+                <dt>Excerpts</dt>
+                <dd id="prediction-evidence-count" class="num">—</dd>
+              </div>
+            </dl>
+          </article>
+
+          <!-- Step 2: Personalized Sentiment -->
+          <article id="stage2-card" class="panel stage-card stage-card-personalized" aria-label="Personalized Sentiment">
+            <header class="stage-header">
+              <span class="label-row stage-kicker stage-kicker-accent">
+                PERSONALIZED
+                <span class="tip" tabindex="0" role="note" aria-label="About Personalized Sentiment" data-tip="Step 2 (Deterministic): adjusts the base score and verdict thresholds using your Risk, Horizon, and Style rules with zero additional AI calls.">?</span>
+              </span>
+              <span id="prediction-delta-badge" class="chip chip-accent">0 AI calls</span>
+            </header>
+            <div class="score-row">
+              <strong id="prediction-personalized-score" class="score-value num">0.00</strong>
+              <span id="prediction-personalized" class="sentiment-badge sentiment-neutral">● NEUTRAL</span>
+            </div>
+            <div class="polarity-meter" aria-hidden="true">
+              <div class="polarity-track">
+                <span class="polarity-zone zone-neg"></span>
+                <span class="polarity-zone zone-neu"></span>
+                <span class="polarity-zone zone-pos"></span>
+                <span class="polarity-center"></span>
+                <span id="pers-base-marker" class="polarity-marker marker-ghost" style="left: 50%" title="Base score"></span>
+                <span id="pers-marker" class="polarity-marker marker-personalized" style="left: 50%" title="Personalized score"></span>
+              </div>
+              <div class="polarity-scale num">
+                <span>0.0</span>
+                <span>0.5</span>
+                <span>1.0</span>
+              </div>
+            </div>
+            <p id="prediction-reasoning" class="reasoning-box"></p>
+            <div id="prediction-thesis-tags" class="applied-tags"></div>
+          </article>
+        </div>
+
+        <p id="prediction-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Compact Investor Profile Controls -->
+      <section class="panel thesis-panel" aria-labelledby="thesis-title">
+        <div class="section-head">
+          <h2 id="thesis-title" class="label-row">
+            Investor Profile
+            <span class="tip" tabindex="0" role="note" aria-label="About Investor Profile" data-tip="Structured Investment Thesis rules applied deterministically on top of Step 1 results. Changing these never triggers a new LLM call.">?</span>
+          </h2>
+          <div class="preset-group" role="group" aria-label="Profile presets">
+            <button id="preset-conservative" class="btn btn-pill" type="button" data-preset="conservative">Conservative</button>
+            <button id="preset-balanced" class="btn btn-pill" type="button" data-preset="balanced">Balanced</button>
+            <button id="preset-aggressive" class="btn btn-pill" type="button" data-preset="aggressive">Aggressive</button>
+          </div>
+        </div>
+
+        <form id="thesis-form" class="thesis-compact">
+          <label class="field">
+            <span class="label-row">
+              Risk
+              <span class="tip" tabindex="0" role="note" aria-label="About Risk Tolerance" data-tip="Adjusts decision thresholds: Low requires a stronger positive score; High is more permissive.">?</span>
+            </span>
+            <select id="risk-tolerance" name="risk_tolerance">
+              <option value="low">Low</option>
+              <option value="medium" selected>Moderate</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="label-row">
+              Horizon
+              <span class="tip" tabindex="0" role="note" aria-label="About Time Horizon" data-tip="Selects which document lookback windows (30d, 90d, 365d) drive the sentiment score.">?</span>
+            </span>
+            <select id="investment-horizon" name="investment_horizon">
+              <option value="short_term">Short-term</option>
+              <option value="long_term" selected>Long-term</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="label-row">
+              Style
+              <span class="tip" tabindex="0" role="note" aria-label="About Investment Style" data-tip="Passive weights longer-term windows more heavily; Active emphasizes recent documents.">?</span>
+            </span>
+            <select id="investment-style" name="investment_style">
+              <option value="passive" selected>Passive</option>
+              <option value="active">Active</option>
+            </select>
+          </label>
+
+          <div class="thesis-actions">
+            <button id="thesis-submit" class="btn btn-accent" type="submit">Apply</button>
+            <button id="cancel-edit" class="btn btn-ghost" type="button" hidden>Cancel</button>
+          </div>
+
+          <details class="advanced-drawer">
+            <summary>Advanced (<span id="thesis-count">0</span> saved)</summary>
+            <div class="advanced-grid">
+              <label class="field">
+                <span>Covered Companies</span>
+                <input id="thesis-companies" name="companies" type="text" value="META, CRM, V, DIS, WHR, T, AMAT" required>
+              </label>
+              <label class="field">
+                <span class="label-row">
+                  Personal Note
+                  <span class="tip" tabindex="0" role="note" aria-label="About Personal Note" data-tip="Stored purely for documentation — never parsed by scoring or personalization rules.">?</span>
+                </span>
+                <input id="thesis-description" name="description" type="text" placeholder="Optional note…">
+              </label>
+            </div>
+            <div class="saved-header">
+              <span>Saved profiles</span>
+              <button id="refresh-theses" class="btn-inline" type="button">Refresh</button>
+            </div>
+            <div id="thesis-list" class="thesis-list"></div>
+          </details>
+        </form>
+
+        <p id="thesis-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Source Excerpts & Audit Trail -->
+      <section id="evidence-section" class="panel evidence-panel" hidden aria-labelledby="evidence-title">
+        <div class="section-head">
+          <h2 id="evidence-title" class="label-row">
+            Key Excerpts
+            <span class="tip" tabindex="0" role="note" aria-label="About Key Excerpts" data-tip="Top document excerpts supporting the sentiment score, ranked by AI relevance and recency.">?</span>
+          </h2>
+          <div id="evidence-filters" class="filter-pills" role="group" aria-label="Filter excerpts">
+            <button class="filter-pill active" type="button" data-filter="all">All</button>
+            <button class="filter-pill" type="button" data-filter="positive">Positive</button>
+            <button class="filter-pill" type="button" data-filter="neutral">Neutral</button>
+            <button class="filter-pill" type="button" data-filter="negative">Negative</button>
+          </div>
+        </div>
+        <div id="prediction-evidence" class="evidence-list"></div>
+
+        <details id="audit-panel" class="audit-drawer">
+          <summary>Audit Trail</summary>
+          <div id="audit-content" class="audit-content"></div>
+        </details>
+      </section>
+    </main>
+
+    <!-- Account Modal -->
+    <dialog id="session-modal" class="modal" aria-labelledby="account-title">
+      <div class="modal-card">
+        <header class="modal-header">
+          <h2 id="account-title">Account</h2>
+          <button id="close-session-modal" class="btn-close" type="button" aria-label="Close dialog">✕</button>
+        </header>
+
+        <div id="api-key-panel" class="key-box" hidden>
+          <div class="key-box-head">
+            <span>Access Key</span>
+            <div class="key-box-actions">
+              <button id="copy-api-key" class="btn-inline" type="button">Copy</button>
+              <button id="clear-session" class="btn-inline btn-inline-danger" type="button">Sign Out</button>
+            </div>
+          </div>
+          <code id="api-key-value" class="num"></code>
+        </div>
+
+        <div class="modal-columns">
+          <form id="account-form" class="modal-section">
+            <h3>New Demo Account</h3>
+            <label class="field">
+              <span>Email</span>
+              <input id="account-email" name="email" type="email" placeholder="analyst@example.com" required>
             </label>
-            <div class="form-actions">
-              <button id="thesis-submit" class="button button-primary" type="submit">Save thesis</button>
-              <button id="cancel-edit" class="button button-quiet" type="button" hidden>Cancel edit</button>
+            <label class="field">
+              <span>Username</span>
+              <input id="account-username" name="username" type="text" placeholder="analyst_demo" required>
+            </label>
+            <div class="modal-form-actions">
+              <button id="account-submit" class="btn btn-primary" type="submit">Create</button>
+              <button id="fill-demo-account" class="btn btn-ghost" type="button">Auto-fill</button>
             </div>
           </form>
-          <div id="thesis-message" class="message" role="status" aria-live="polite"></div>
-        </section>
 
-        <section class="panel wide-panel" aria-labelledby="saved-theses-title">
-          <div class="section-heading section-heading-inline">
-            <div>
-              <p class="eyebrow">03 / REVIEW</p>
-              <h2 id="saved-theses-title">Saved theses</h2>
+          <form id="connect-key-form" class="modal-section">
+            <h3>Existing Access Key</h3>
+            <label class="field">
+              <span>Access Key</span>
+              <input id="existing-api-key" name="api_key" type="password" autocomplete="off" placeholder="Paste key…" required>
+            </label>
+            <div class="modal-form-actions">
+              <button id="connect-key-submit" class="btn btn-outline" type="submit">Sign In</button>
             </div>
-            <button id="refresh-theses" class="button button-quiet" type="button">Refresh</button>
-          </div>
-          <div id="thesis-list" class="thesis-list">
-            <div class="empty-state">Create an account to load saved theses.</div>
-          </div>
-        </section>
+          </form>
+        </div>
 
-        <section class="panel wide-panel future-panel" aria-labelledby="prediction-title">
-          <div class="future-mark">04</div>
-          <div>
-            <p class="eyebrow">NEXT PIPELINE SLICE</p>
-            <h2 id="prediction-title">Predictions</h2>
-            <p class="muted">Prediction and history controls will be connected when the scoring, aggregation, personalization, and prediction API features are implemented.</p>
-          </div>
-        </section>
-      </main>
-    </div>
-    <script src="/ui/app.js" defer></script>
+        <p id="account-message" class="message" role="status" aria-live="polite"></p>
+      </div>
+    </dialog>
+
+    <script src="/ui/app.js?v=10" defer></script>
   </body>
 </html>

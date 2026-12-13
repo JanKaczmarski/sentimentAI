@@ -1,11 +1,15 @@
 """Deterministic in-memory repositories for local development and tests."""
 
 from collections.abc import Iterable
-from datetime import date
+from datetime import date, datetime, timezone
 from uuid import UUID
 
+from sentiment_system.application.ports.repositories import ExperimentRunRepository
 from sentiment_system.domain.accounts import UserAccount
+from sentiment_system.domain.chunking import ChunkDerivation
+from sentiment_system.domain.context import ContextArtifact
 from sentiment_system.domain.documents import DocumentChunk, SourceDocument
+from sentiment_system.domain.evaluation import EvaluationReport
 from sentiment_system.domain.investment_thesis import InvestmentThesis
 from sentiment_system.domain.predictions import (
     CompanySentimentSnapshot,
@@ -21,11 +25,29 @@ class InMemoryDocumentRepository:
 
     def __init__(self, documents: Iterable[SourceDocument] = ()) -> None:
         self._documents: dict[str, SourceDocument] = {}
+        self._derivations: dict[str, str] = {}
         for document in documents:
             self.save(document)
 
-    def save(self, document: SourceDocument) -> None:
-        self._documents[document.document_id] = document
+    def save(self, document: SourceDocument) -> SourceDocument:
+        stored = self._documents.get(self._derivations.get(document.derivation_id, document.document_id))
+        if stored is not None and stored != document:
+            fields = (
+                "derivation_id",
+                "raw_content",
+                "published_at",
+                "company",
+                "source",
+                "source_id",
+                "document_type",
+                "cleaned_content",
+            )
+            if any(getattr(stored, field) != getattr(document, field) for field in fields):
+                raise ValueError("immutable document identity conflict")
+            return stored
+        self._documents.setdefault(document.document_id, document)
+        self._derivations[document.derivation_id] = document.document_id
+        return self._documents[document.document_id]
 
     def get(self, document_id: str) -> SourceDocument | None:
         return self._documents.get(document_id)
@@ -37,16 +59,88 @@ class InMemoryDocumentRepository:
         return tuple(sorted(documents, key=lambda item: (item.published_at, item.document_id)))
 
 
+class InMemoryChunkDerivationRepository:
+    """Test/development implementation of immutable processing artifacts."""
+
+    def __init__(self) -> None:
+        self._derivations: dict[tuple[str, str], ChunkDerivation] = {}
+        self._embeddings: dict[str, tuple[float, ...]] = {}
+
+    def save(self, derivation: "ChunkDerivation") -> None:
+        key = (derivation.document_id, derivation.processing_config_version)
+        if key in self._derivations and self._derivations[key] != derivation:
+            raise ValueError("immutable chunk derivation conflict")
+        self._derivations[key] = derivation
+
+    def get(self, document_id: str, processing_config_version: str) -> "ChunkDerivation | None":
+        return self._derivations.get((document_id, processing_config_version))
+
+    def get_embedding(self, cache_key: str) -> tuple[float, ...] | None:
+        return self._embeddings.get(cache_key)
+
+    def save_embedding(self, cache_key: str, embedding: tuple[float, ...]) -> None:
+        if cache_key in self._embeddings and self._embeddings[cache_key] != embedding:
+            raise ValueError("immutable boundary embedding conflict")
+        self._embeddings[cache_key] = embedding
+
+
+class InMemoryContextRepository:
+    """Keep every failure; publish exactly one successful artifact per request key."""
+
+    def __init__(self) -> None:
+        self._artifacts: dict[str, ContextArtifact] = {}
+        self._cache: dict[str, str] = {}
+
+    def save(self, artifact: ContextArtifact) -> ContextArtifact:
+        if artifact.status == "completed":
+            cached = self.get_cached(artifact.cache_key)
+            if cached is not None:
+                return cached
+            self._cache[artifact.cache_key] = artifact.artifact_id
+        self._artifacts[artifact.artifact_id] = artifact
+        return artifact
+
+    def get(self, artifact_id: str) -> ContextArtifact | None:
+        return self._artifacts.get(artifact_id)
+
+    def get_cached(self, cache_key: str) -> ContextArtifact | None:
+        return self.get(self._cache.get(cache_key, ""))
+
+    def list_for_chunk(self, chunk_id: str) -> tuple[ContextArtifact, ...]:
+        return tuple(
+            sorted(
+                (a for a in self._artifacts.values() if a.source_chunk_id == chunk_id),
+                key=lambda a: (a.created_at, a.artifact_id),
+            )
+        )
+
+
 class InMemoryChunkRepository:
     """Store chunks by stable chunk identifier."""
 
     def __init__(self, chunks: Iterable[DocumentChunk] = ()) -> None:
         self._chunks: dict[str, DocumentChunk] = {}
+        self._derivations: dict[tuple[str, str, int], str] = {}
         for chunk in chunks:
             self.save(chunk)
 
-    def save(self, chunk: DocumentChunk) -> None:
-        self._chunks[chunk.chunk_id] = chunk
+    def save(self, chunk: DocumentChunk) -> DocumentChunk:
+        if chunk.chunk_id in self._chunks and self._chunks[chunk.chunk_id] != chunk:
+            raise ValueError("immutable chunk identity conflict")
+        key = (chunk.document_id, chunk.processing_config_version, chunk.ordinal)
+        if key in self._derivations:
+            stored = self._chunks[self._derivations[key]]
+            if (
+                stored.content != chunk.content
+                or stored.provenance != chunk.provenance
+                or stored.context_id != chunk.context_id
+                or stored.generated_context != chunk.generated_context
+            ):
+                raise ValueError("immutable chunk derivation conflict")
+            return stored
+        self._chunks.setdefault(chunk.chunk_id, chunk)
+        self._derivations[key] = chunk.chunk_id
+        return self._chunks[chunk.chunk_id]
 
     def get(self, chunk_id: str) -> DocumentChunk | None:
         return self._chunks.get(chunk_id)
@@ -59,17 +153,23 @@ class InMemoryChunkRepository:
 class InMemoryChunkScoreRepository:
     """Store append-only chunk scores by chunk and run identity."""
 
-    def __init__(self, scores: Iterable[ChunkScoreRecord] = ()) -> None:
-        self._scores: dict[tuple[str, str], ChunkScoreRecord] = {}
+    def __init__(self, scores: Iterable[ChunkScoreRecord] = (), *, runs: ExperimentRunRepository | None = None) -> None:
+        self._runs = runs
+        self._by_chunk: dict[str, dict[str, ChunkScoreRecord]] = {}
         for score in scores:
             self.save(score)
 
     def save(self, score: ChunkScoreRecord) -> None:
-        self._scores.setdefault((score.chunk_id, score.run_id), score)
+        self._by_chunk.setdefault(score.chunk_id, {}).setdefault(score.run_id, score)
 
     def list_for_chunk(self, chunk_id: str) -> tuple[ChunkScoreRecord, ...]:
-        scores = (score for score in self._scores.values() if score.chunk_id == chunk_id)
-        return tuple(sorted(scores, key=lambda item: item.run_id))
+        scores = self._by_chunk.get(chunk_id, {}).values()
+
+        def chronology(score: ChunkScoreRecord) -> tuple[datetime, str]:
+            run = self._runs.get(score.run_id) if self._runs is not None else None
+            return (run.started_at if run else datetime.min.replace(tzinfo=timezone.utc), score.run_id)
+
+        return tuple(sorted(scores, key=chronology))
 
 
 class InMemoryInvestmentThesisRepository:
@@ -150,20 +250,12 @@ class InMemoryPredictionRepository:
     """Store predictions by their deterministic prediction key."""
 
     def __init__(self, predictions: Iterable[Prediction] = ()) -> None:
-        self._predictions: dict[tuple[str, date, int, int, str, str | None], Prediction] = {}
+        self._predictions: dict[str, Prediction] = {}
         for prediction in predictions:
             self.save(prediction)
 
     def save(self, prediction: Prediction) -> None:
-        key = (
-            prediction.company,
-            prediction.as_of,
-            int(prediction.lookback_days),
-            prediction.forecast_horizon_days,
-            prediction.run_id,
-            prediction.user_id,
-        )
-        self._predictions[key] = prediction
+        self._predictions[prediction.prediction_id] = prediction
 
     def list_for_company(
         self,
@@ -184,6 +276,7 @@ class InMemoryPredictionRepository:
                     int(item.lookback_days),
                     item.forecast_horizon_days,
                     item.run_id,
+                    item.prediction_id,
                 ),
             )
         )
@@ -193,9 +286,31 @@ class InMemoryPredictionRepository:
         return tuple(
             sorted(
                 predictions,
-                key=lambda item: (item.as_of, item.company, int(item.lookback_days), item.forecast_horizon_days),
+                key=lambda item: (
+                    item.as_of,
+                    item.company,
+                    int(item.lookback_days),
+                    item.forecast_horizon_days,
+                    item.run_id,
+                    item.prediction_id,
+                ),
             )
         )
+
+
+class InMemoryEvaluationReportRepository:
+    """Store append-only evaluation reports by their generated identifier."""
+
+    def __init__(self, reports: Iterable[EvaluationReport] = ()) -> None:
+        self._reports: dict[str, EvaluationReport] = {}
+        for report in reports:
+            self.save(report)
+
+    def save(self, report: EvaluationReport) -> None:
+        self._reports.setdefault(report.report_id, report)
+
+    def get(self, report_id: str) -> EvaluationReport | None:
+        return self._reports.get(report_id)
 
 
 class InMemoryProvenanceRepository:
@@ -207,6 +322,9 @@ class InMemoryProvenanceRepository:
             self.save(item)
 
     def save(self, provenance: ExperimentProvenance) -> None:
+        existing = self._provenance.get(provenance.run_id)
+        if existing is not None and existing.processing_config.get("status") != "started":
+            return
         self._provenance[provenance.run_id] = provenance
 
     def get(self, run_id: str) -> ExperimentProvenance | None:
@@ -226,3 +344,6 @@ class InMemoryExperimentRunRepository:
 
     def get(self, run_id: str) -> ExperimentRun | None:
         return self._runs.get(run_id)
+
+    def list_runs(self) -> tuple[ExperimentRun, ...]:
+        return tuple(sorted(self._runs.values(), key=lambda run: (run.started_at, run.run_id)))

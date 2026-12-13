@@ -1,13 +1,24 @@
 """HTTP routes for accounts, Investment Theses, predictions, history, and batches."""
 
+from dataclasses import asdict
 from datetime import date
-from typing import Annotated, cast
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
 
 from sentiment_system.adapters.inbound.api.schemas import (
     AccountCreateRequest,
     AccountCreateResponse,
+    ApprovedCompany,
+    BatchRunRequest,
+    BatchRunResponse,
+    CompanyIngestionRequest,
+    CompanyIngestionResponse,
+    EvaluationExclusionResponse,
+    EvaluationMetricResponse,
+    EvaluationObservationResponse,
+    EvaluationReportResponse,
     FixtureCommunicationRequest,
     FixtureIngestionResponse,
     InvestmentThesisRequest,
@@ -24,6 +35,10 @@ from sentiment_system.application.use_cases.create_account import (
     AccountUsernameInUseError,
     CreateAccount,
 )
+from sentiment_system.application.use_cases.evaluate_predictions import (
+    EvaluationReportNotFoundError,
+    GetEvaluationReport,
+)
 from sentiment_system.application.use_cases.generate_prediction import (
     GeneratePrediction,
     InvalidForecastHorizonError,
@@ -32,6 +47,10 @@ from sentiment_system.application.use_cases.generate_prediction import (
     PredictionThesisNotFoundError,
     PredictionUnavailableError,
 )
+from sentiment_system.application.use_cases.ingest_company_documents import (
+    IngestCompanyDocuments,
+    IngestionExecutionError,
+)
 from sentiment_system.application.use_cases.ingest_fixture_communication import IngestFixtureCommunication
 from sentiment_system.application.use_cases.manage_investment_theses import (
     AccountNotFoundError,
@@ -39,6 +58,7 @@ from sentiment_system.application.use_cases.manage_investment_theses import (
     ThesisNotFoundError,
     UnsupportedCompanyError,
 )
+from sentiment_system.application.use_cases.run_batch import BatchExecutionError, RunBatch
 from sentiment_system.domain.companies import APPROVED_COMPANY_REGISTRY
 from sentiment_system.domain.investment_thesis import InvestmentThesis
 from sentiment_system.domain.predictions import Prediction
@@ -89,6 +109,30 @@ def get_fixture_ingestion(request: Request) -> IngestFixtureCommunication:
     use_case = cast(IngestFixtureCommunication | None, request.app.state.container.ingest_fixture_communication)
     if use_case is None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="ingestion service unavailable")
+    return use_case
+
+
+def get_run_batch(request: Request) -> RunBatch:
+    """Resolve the manual batch use case from the application container."""
+    use_case = cast(RunBatch | None, request.app.state.container.run_batch)
+    if use_case is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="batch service unavailable")
+    return use_case
+
+
+def get_company_ingestion(request: Request) -> IngestCompanyDocuments:
+    """Resolve standalone source preparation from the composition root."""
+    use_case = cast(IngestCompanyDocuments | None, request.app.state.container.ingest_company_documents)
+    if use_case is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="ingestion service unavailable")
+    return use_case
+
+
+def get_evaluation_report(request: Request) -> GetEvaluationReport:
+    """Resolve the immutable evaluation-report reader from the container."""
+    use_case = cast(GetEvaluationReport | None, request.app.state.container.get_evaluation_report)
+    if use_case is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="evaluation service unavailable")
     return use_case
 
 
@@ -208,6 +252,7 @@ def get_prediction(
     use_case: Annotated[GeneratePrediction, Depends(get_generate_prediction)],
     forecast_horizon_days: int = 20,
     as_of: date | None = None,
+    source_scope: Literal["operational", "frozen"] | None = None,
 ) -> PredictionResponse:
     """Generate and return the latest personalized prediction for a company."""
     try:
@@ -216,6 +261,7 @@ def get_prediction(
             company=company,
             as_of=as_of or date.today(),
             forecast_horizon_days=forecast_horizon_days,
+            source_scope=source_scope,
         )
     except (PredictionAccountNotFoundError, PredictionThesisNotFoundError, PredictionUnavailableError) as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
@@ -236,6 +282,63 @@ def get_prediction_history(
     except PredictionAccountNotFoundError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="history not found") from error
     return PredictionHistoryResponse(predictions=tuple(_prediction_response(item) for item in predictions))
+
+
+@router.get("/evaluation/reports/{report_id}", response_model=EvaluationReportResponse, tags=["evaluation"])
+def get_evaluation_report_by_id(
+    report_id: str,
+    use_case: Annotated[GetEvaluationReport, Depends(get_evaluation_report)],
+) -> EvaluationReportResponse:
+    """Return one reproducible evaluation report by generated identifier."""
+    try:
+        report = use_case.execute(report_id)
+    except EvaluationReportNotFoundError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    return EvaluationReportResponse(
+        report_id=report.report_id,
+        created_at=report.created_at,
+        corpus_manifest_version=report.corpus_manifest_version,
+        market_snapshot_version=report.market_snapshot_version,
+        observations=tuple(
+            EvaluationObservationResponse(
+                company=item.company,
+                prediction_as_of=item.prediction_as_of,
+                entry_date=item.entry_date,
+                exit_date=item.exit_date,
+                forecast_horizon_days=item.forecast_horizon_days,
+                variant=item.variant.value,
+                benchmark_mode=item.benchmark_mode,
+                benchmark_symbol=item.benchmark_symbol,
+                used_spy_fallback=item.used_spy_fallback,
+                predicted_score=item.predicted_score,
+                subject_return=item.subject_return,
+                benchmark_return=item.benchmark_return,
+                excess_return=item.excess_return,
+            )
+            for item in report.observations
+        ),
+        exclusions=tuple(
+            EvaluationExclusionResponse(
+                company=item.company,
+                prediction_as_of=item.prediction_as_of,
+                forecast_horizon_days=item.forecast_horizon_days,
+                reason=item.reason,
+            )
+            for item in report.exclusions
+        ),
+        metrics=tuple(
+            EvaluationMetricResponse(
+                variant=item.variant.value,
+                benchmark_mode=item.benchmark_mode,
+                forecast_horizon_days=item.forecast_horizon_days,
+                observation_count=item.observation_count,
+                directional_sample_size=item.directional_sample_size,
+                directional_hit_rate=item.directional_hit_rate,
+                spearman_correlation=item.spearman_correlation,
+            )
+            for item in report.metrics
+        ),
+    )
 
 
 @router.post(
@@ -262,6 +365,50 @@ def ingest_company_fixture(
     )
 
 
+@router.post("/batch/run", response_model=BatchRunResponse, tags=["batch"])
+def run_batch(
+    request: BatchRunRequest,
+    use_case: Annotated[RunBatch, Depends(get_run_batch)],
+) -> BatchRunResponse:
+    """Trigger one manual batch without investor-specific scoring."""
+    try:
+        result = use_case.execute(
+            as_of=request.as_of or date.today(), company=request.company, source_scope=request.source_scope
+        )
+    except BatchExecutionError as error:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"batch run failed: {error.run_id}",
+        ) from error
+    return BatchRunResponse(
+        status="completed",
+        run_id=result.run_id,
+        document_count=result.document_count,
+        chunk_count=result.chunk_count,
+        indexed_chunk_count=result.indexed_chunk_count,
+        scored_chunk_count=result.scored_chunk_count,
+        snapshot_count=result.snapshot_count,
+        companies=result.companies,
+        source_scope=result.source_scope,
+    )
+
+
+@router.post("/companies/{company}/ingest", response_model=CompanyIngestionResponse, tags=["ingestion"])
+def ingest_company_documents(
+    company: ApprovedCompany,
+    request: CompanyIngestionRequest,
+    use_case: Annotated[IngestCompanyDocuments, Depends(get_company_ingestion)],
+) -> CompanyIngestionResponse:
+    """Synchronously prepare one company's cached documents without scoring."""
+    try:
+        result = use_case.execute(
+            company=company, as_of=request.as_of or date.today(), source_scope=request.source_scope
+        )
+    except IngestionExecutionError as error:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(error)) from error
+    return CompanyIngestionResponse(status="completed", **asdict(result))
+
+
 def _prediction_response(prediction: Prediction) -> PredictionResponse:
     return PredictionResponse(
         company=prediction.company,
@@ -284,11 +431,22 @@ def _prediction_response(prediction: Prediction) -> PredictionResponse:
             PredictionEvidenceResponse(
                 chunk_id=item.chunk_id,
                 published_at=item.published_at,
+                sentiment=SentimentResponse(
+                    score=item.sentiment.score,
+                    label=item.sentiment.label.value,
+                    confidence=item.sentiment.confidence,
+                ),
                 importance_score=item.importance_score,
                 excerpt=item.excerpt,
+                context_id=item.context_id,
+                generated_context=item.generated_context,
             )
             for item in prediction.evidence
         ),
         run_id=prediction.run_id,
         user_id=prediction.user_id,
+        prediction_id=prediction.prediction_id,
+        rule_version=prediction.rule_version,
+        run_metadata=jsonable_encoder(prediction.run_metadata),
+        thesis_parameters=jsonable_encoder(prediction.thesis_parameters),
     )

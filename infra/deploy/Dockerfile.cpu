@@ -1,0 +1,37 @@
+# Lightweight CPU-only image for cloud VMs without GPUs (e.g. AWS Free Tier EC2).
+# Avoids pulling ~4.5 GB of NVIDIA CUDA wheels while keeping the root Dockerfile and uv.lock unchanged.
+FROM python:3.13-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.12.2 /uv /uvx /bin/
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH="/app/.venv/bin:$PATH"
+
+COPY pyproject.toml README.md ./
+
+# Cache third-party dependencies separately from src/ and web/ so UI/code rebuilds take ~2 seconds.
+RUN mkdir -p src/sentiment_system && touch src/sentiment_system/__init__.py \
+ && uv venv /app/.venv \
+ && uv pip install --python /app/.venv/bin/python --no-cache --no-config \
+      --index-url https://pypi.org/simple \
+      "setuptools>=84.1.0" "filelock>=4.3.0" fsspec jinja2 networkx sympy typing-extensions \
+ && uv pip install --python /app/.venv/bin/python --no-cache --no-config \
+      --index-url https://download.pytorch.org/whl/cpu --no-deps \
+      "torch>=2.6,<3" \
+ && uv pip install --python /app/.venv/bin/python --no-cache \
+      --index-url https://pypi.org/simple \
+      .
+
+COPY src ./src
+RUN uv pip install --python /app/.venv/bin/python --no-cache --no-deps -e .
+
+COPY web ./web
+
+EXPOSE 8000
+
+CMD ["uvicorn", "sentiment_system.bootstrap.main:app", "--host", "0.0.0.0", "--port", "8000"]

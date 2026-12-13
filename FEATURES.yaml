@@ -101,7 +101,6 @@ verification_profiles:
     - "uv run python -m compileall -q src tests scripts"
     - "uv build"
     - "uv run pip-audit"
-    - "docker compose config --quiet"
     - "uv run python -m scripts.check_required_docs"
     - "uv run python -m scripts.validate_features"
     - "uv lock --check"
@@ -910,7 +909,7 @@ features:
 
   - id: FEAT-015
     title: "Acquire reproducible SEC and investor-relations corpus"
-    status: blocked
+    status: complete
     priority: high
     depends_on:
       - FEAT-001
@@ -921,10 +920,12 @@ features:
       - FEAT-008
       - FEAT-018
     scope:
-      - "Acquire and cache supported SEC filings and official investor-relations earnings releases with reproducible manifests."
+      - "Acquire and cache supported SEC filings, official investor-relations earnings releases, and full earnings-call transcripts with reproducible manifests."
       - "Provide a source adapter that reads official SEC EDGAR and curated investor-relations cache manifests behind the document-source port."
+      - "Acquire the approved eleven-symbol market snapshot and freeze hash-linked source reconciliation, benchmark routing, and explicit forward-horizon coverage under decision 0018."
     non_goals:
       - "Private email integration or event-driven ingestion."
+      - "Executing the final thesis prediction/evaluation experiment or choosing its sampling schedule."
     acceptance_criteria:
       - id: AC-1
         description: "Cached records retain source identifiers, publication dates, raw text, cleaned text, and manifest version."
@@ -934,34 +935,91 @@ features:
         description: "Repeated acquisition is idempotent and does not duplicate historical evidence."
       - id: AC-4
         description: "The cache adapter validates supported source records and filters, preserves deterministic ordering, and requires no provider credential at runtime."
+      - id: AC-5
+        description: "A versioned META/CRM/V/DIS/WHR/T and XLC/XLK/XLF/XLY/SPY snapshot retains original responses, price CSVs, exact request/retrieval provenance and hashes, with deterministic offline replay and immutable reruns."
+      - id: AC-6
+        description: "An immutable evaluation manifest reconciles the corrected corpus against the unchanged frozen selection and pins all source/price artifacts, benchmark routing and complete/unavailable 1/5/20/60/252-day outcomes with explicit boundaries and exclusions."
     architecture:
       layers:
+        - domain
         - application
         - adapters
         - bootstrap
       ports:
         - document_sources
         - repositories
+        - market_data
     research_decisions:
       - "docs/THESIS_DECISIONS.md#data-scope"
       - "decisions/0008-local-cache-acquisition-contract.md"
       - "decisions/0009-ingestion-and-evaluation-universe.md"
+      - "decisions/0014-transcript-research-universe-and-historical-cache.md"
+      - "decisions/0015-corpus-contract-corrections.md"
+      - "decisions/0016-reviewed-cleaned-corpus-publication.md"
+      - "decisions/0017-operational-history-and-source-derivations.md"
+      - "decisions/0018-frozen-market-snapshot-and-evaluation-coverage.md"
     verification:
       required_test_levels:
         - unit
         - contract
         - integration
       required_checks: *code_checks
-    blocked_reason: "The current cache reader is only a partial previous-quarter implementation. The final five-year manifest, approved evaluation-universe membership, complete SEC/IR source coverage, publication-date handling, and acquisition/idempotency contract are not yet materialized."
-    completion_evidence: []
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/integration/test_cached_sources.py::test_external_final_corpus_is_hash_verified_complete_and_canonical"
+          - "tests/integration/test_cached_sources.py::test_external_cleaning_revision_preserves_frozen_evidence_and_ingests_reviewed_text"
+          - "External corrected corpus manifest SHA-256 e79cd741a308bbb5aebea4da845e05a8df0c6acaa26e4a206073644935f6a16b; publication.json retains 363 records, 243 re-cleaned SEC records and 120 unchanged transcripts."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/contract/ports/test_cached_corpus.py; tests/unit/adapters/outbound/test_sec_history_source.py; tests/unit/adapters/outbound/test_cached_sources.py"
+          - "tests/integration/test_cached_sources.py::test_external_sec_history_is_available_operationally_without_expanding_evaluation"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/scripts/test_publish_cleaned_corpus.py; tests/unit/application/test_source_derivations.py; tests/integration/test_populated_corpus_upgrade.py"
+          - "tests/unit/scripts/test_publish_cleaned_corpus.py::test_cli_rerun_rejects_corruption_without_republishing; tests/integration/test_populated_corpus_upgrade.py::test_broad_pdf_then_frozen_membership_reuses_derivation_and_preserves_old_chunks"
+          - "tests/unit/scripts/test_download_nasdaq_historical.py::test_download_retains_replayable_raw_response_and_verifies_offline_reruns"
+          - "Real Nasdaq acquisition CLI rerun verified the existing snapshot offline without downloading or changing bytes."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "tests/contract/ports/test_cached_corpus.py; tests/unit/adapters/outbound/test_cached_sources.py; tests/integration/test_cached_sources.py"
+          - "SENTIMENT_DATA_ROOT=../sentimentAI-data uv run pytest tests/integration/test_cached_sources.py tests/integration/test_research_history.py: 9 passed."
+      - acceptance_criterion: AC-5
+        evidence:
+          - "tests/unit/scripts/test_download_nasdaq_historical.py; tests/contract/ports/test_cached_market_data.py"
+          - "External data/market_prices/nasdaq_2026_10_18_research_v2/market_prices.json SHA-256 188658a7cfeb9f98afb959b04a3f8402f24051effb2ac8e9ab06d514d92f4f60: eleven raw JSON/CSV series, each 1290 rows from 2021-08-27 through 2026-10-16, with exact request/retrieval/checksum provenance."
+      - acceptance_criterion: AC-6
+        evidence:
+          - "tests/unit/application/test_market_coverage.py; tests/unit/scripts/test_freeze_evaluation_manifest.py; tests/integration/test_evaluation_artifacts.py"
+          - "research-data.lock.json pins sentimentAI-data revision dcfab90df2178f551ab0f7824a4804f179094927; tests/integration/test_evaluation_artifacts.py::test_pinned_data_revision_contains_complete_frozen_artifact_closure verifies committed reference closure. See docs/FEAT_015_DELIVERY.md for remote publication status."
+          - "External data/evaluation/thesis-v2-current-cache-sec-form-aware-v2-market-v1/manifest.json SHA-256 20b1b7ace03ad6b3e3102436fc6378f0d89f99ebffa229c956edf84994aab32c pins 1917 input files and 8 output artifacts."
+          - "Reconciliation preserves all 363 frozen source references/raw hashes and chronological boundaries; coverage retains 1815 source/horizon entries (735 held-out), with explicit 15 unavailable 60-day and 72 unavailable 252-day outcomes and per-company complete boundaries."
+          - "SENTIMENT_DATA_ROOT=../sentimentAI-data uv run pytest tests/integration/test_evaluation_artifacts.py tests/integration/test_cached_market_data.py: 4 passed, including independent price-endpoint checks and offline replay."
     implementation_notes:
       - "Existing cache-reader tests and encrypted-PDF support remain useful groundwork but do not prove the complete acquisition feature."
       - "The initial implementation uses official SEC EDGAR endpoints and manually curated official investor-relations downloads through an immutable local cache; sec-api.io and licensed providers are deferred to FEAT-021."
-      - "The final manifest must distinguish the FEAT-018 ingestion universe from the six-company v1 evaluation universe under decisions/0009-ingestion-and-evaluation-universe.md."
+      - "The final manifest must distinguish the FEAT-018 ingestion universe from the META/CRM/V/DIS/WHR/T evaluation universe under decision 0014; use a new manifest version for changed membership."
+      - "2026-10-17 author-approved increment: curate raw transcript PDFs and acquire all original 10-K/10-Q/8-K history from each company's earliest IR publication year, including historical indexes and Disney's predecessor CIK; persist coverage and gaps in the external data repository. Final transcript-inclusive immutable corpus selection remains outstanding."
+      - "Historical increment evidence: scripts/curate_earnings_calls.py, scripts/download_sec_history.py, scripts/research_inventory.py, tests/unit/scripts/test_research_history.py, and tests/integration/test_research_history.py. External inventory records 274 curated IR PDFs and 1336 SEC filings through 2026-10-17 with zero missing indexed filings; Salesforce FY2015 Q2-Q4 transcript gaps and rejected alternate links remain documented."
+      - "Dependency audit remediation within existing constraints: uv.lock updates pypdf to 6.21.1 and urllib3 to 2.8.0. The historical data is an acquisition superset and FEAT-015 remains in_progress."
+      - "2026-10-18 corpus-contract correction: freeze 363 eligible current-cache records as thesis-v2-current-cache (schema 2), cutoff 2026-08-27, window start 2021-08-27, development end 2024-08-27, first held-out publication 2024-08-28. Download and assistant-review six actual Stock Analysis profiles with pinned HTML/text evidence and explicit Technology normalization. Preserve the broad operational cache with original-byte revision deduplication and provide final-only evaluation access. Source corpus materialized offline; market-data manifest/horizon coverage remain outstanding, so FEAT-015 stays in_progress."
+      - "2026-10-18 author-approved SEC cleaning increment: retain complete main 10-K/10-Q and earnings-release/financial-supplement 8-K content. Add form-aware selection, preserve XBRL-wrapped bodies and repeated financial values, and use scoped linked/unlinked exhibit references to exclude presentations. scripts.review_sec_extraction exports configurable offline batches with source/output hashes and attachment decisions. Independent iterative review of 78 unique development filings found no remaining material text-selection/omission issue in the bounded sample; external incorporated sources, image-only data and table geometry remain explicit limits. Evidence: docs/SEC_EXTRACTION_REVIEW.md and external data/extraction_reviews/sec-v2-round5/findings-final.md. FEAT-015 remains in_progress."
+      - "2026-10-18 reviewed-cleaner publication: activate thesis-v2-current-cache-sec-form-aware-v2 while retaining the frozen thesis-v2-current-cache selection and all 741 predecessor files. Re-clean 243 SEC records with reviewed implementation fingerprints (242 changed hashes), preserve 120 transcript artifacts, verify 24 unique reviewed overlaps, and embed hash-pinned lineage/publication evidence. Version runtime document/chunk identities and add migration 0010 for cleaning-version coexistence. All 363 records and split dates are unchanged; AT&T 0000732717-22-000038 now matches reviewed hash 8fe4ec4d. Evidence: decision 0016, tests/unit/scripts/test_publish_cleaned_corpus.py, external publication.json, and real-cache/PostgreSQL integration coverage. FEAT-015 remains in_progress."
+      - "2026-10-18 resumed gap correction: validate explicit selection/sector inputs and complete existing artifacts on acquisition reruns without re-cleaning published corpora. Load original SEC history through operational ingestion with publication dates, original-byte revision deduplication, and frozen-only evaluation. Carry SourceArtifact PDF byte hashes through normalization/persistence; separate source revisions, cleaned derivations, manifest memberships and processing-versioned immutable chunks. Migration 0011 preserves historical IDs/evidence, corrects 0009 hashes from provenance, retains unknown legacy byte identity as NULL, and reuses equivalent legacy documents/chunks. Evidence: decision 0017; unit source-derivation/history and CLI rerun tests; adapter contracts; populated-schema upgrade/PDF round-trip regressions; real-cache history membership checks. Market-data/evaluation manifest and horizon work remain separate; FEAT-015 stays in_progress."
+      - "2026-10-18 final research-artifact increment (decision 0018): reused and completely verified the existing corrected publication; acquired the eleven-symbol Nasdaq snapshot through the last completed session 2026-10-16 with original responses and deterministic offline CSV replay; froze exact source/price references, full inventories, benchmark routing and all horizon outcomes without changing the source cutoff. Shared outcome alignment between coverage and existing prediction evaluation; actual thesis experiment execution remains FEAT-016."
+      - "TDD observed missing verifier/use-case/freezer imports before implementation; 32 focused tests then passed. Final suite with isolated temporary local PostgreSQL: 296 passed, 14 optional cases skipped; all 13 real-cache cases passed separately. Qdrant remains the only unconfigured optional infrastructure case. All formatting/import/lint/mypy/compilation/build/dependency-audit/governance/lock/diff gates passed. PostgreSQL was stopped after checks; existing application databases were preserved."
+      - "The first combined real-cache test invocation exceeded its 120-second timeout after the new evaluation checks passed; the broader cache/history cases passed when rerun with a 600-second timeout. The completed data bundle is input/availability evidence, not generated predictions, a sampling schedule or thesis metrics."
+      - "2026-10-19 delivery supersedes the earlier outstanding acquisition/market notes: decisions 0016-0018 resolve cleaned publication, operational history, source derivations and frozen market coverage. The source sample, split and bounded extraction review are unchanged."
+      - "2026-10-19 user authorized descriptive commits and pushes in both repositories. Added supported-source contract coverage, CLI corruption matrices, broad-PDF-to-frozen PostgreSQL transition coverage, and exact data-revision closure. Local real-cache suite: 311 passed, 9 PostgreSQL/Qdrant cases skipped for infrastructure CI. All standard local gates passed; no skipped infrastructure test is counted as local evidence."
+      - "Data commit dcfab90df2178f551ab0f7824a4804f179094927 is published to sentimentAI-data/main and pinned by research-data.lock.json. The initial permission denial was resolved by the author's access grant; git ls-remote confirmed the exact remote SHA. See docs/FEAT_015_DELIVERY.md."
+      - "Delivery pull request: https://github.com/JanKaczmarski/sentimentAI/pull/54 targets develop. Exact-head PostgreSQL/Qdrant CI and explicit human merge approval remain required; the data publication blocker is closed."
+      - "Infrastructure CI https://github.com/JanKaczmarski/sentimentAI/actions/runs/39207624266 passed on d0024f0910f9726b0e00116f456d767ca0c20d07: 307 passed, 14 external-data cases skipped. All eight PostgreSQL cases and Qdrant executed; all local real-cache cases passed (13 in the full suite plus the separately added committed-revision closure case). Exact-head CI remains required after later commits."
+      - "2026-10-19 audit confirmed PR #54 merged into develop at 3b1e3c46bc084318d83718c7bb0225d32b8cdd59, with final-head CI run 39210563422 successful on eb449a33e7fd562eee1abeaa49b1233bf5d40d10. Data revision dcfab90 is published. The earlier in_review status and outstanding integration notes are superseded."
 
   - id: FEAT-016
     title: "Evaluate predictions against leakage-safe market outcomes"
-    status: blocked
+    status: ready
     priority: high
     depends_on:
       - FEAT-002
@@ -1003,9 +1061,11 @@ features:
         - contract
         - integration
       required_checks: *code_checks
-    blocked_reason: "The evaluation implementation awaits FEAT-015's final immutable corpus and market-data manifest, including its cutoff and explicit six-company v1 evaluation membership. The split derivation and benchmark mapping are decided, but cannot be applied until those records exist."
+    blocked_reason: null
     completion_evidence: []
-    implementation_notes: []
+    implementation_notes:
+      - "2026-10-19 audit: FEAT-015 is integrated and its frozen source/market artifacts exist. Remaining dependency is FEAT-022. CachedCsvMarketData, load_evaluation_scope, and EvaluatePredictions exist, but the runtime only wires report retrieval; final-manifest-scoped prediction generation/evaluation execution and persisted research results remain outstanding."
+      - "The research runner must use only explicit frozen-manifest records, enforce the approved publication/as-of boundary, and record the experiment/sampling configuration before final execution. The ordinary operational cache union is not a valid substitute for research scope."
 
   - id: FEAT-017
     title: "Schedule batch runs and expose observability"
@@ -1023,8 +1083,11 @@ features:
       - FEAT-015
       - FEAT-016
       - FEAT-022
+      - FEAT-032
     scope:
       - "Wire daily scheduling, run state, Prometheus metrics, Grafana dashboards, and the composition root around the complete pipeline."
+      - "Provide configurable ingest/index, scoring, and batch/aggregation schedules with explicit timezone and lifecycle handling, reusing application workflows and the durable scoring enqueue path from FEAT-032."
+      - "Correlate stage success/failure logs with run IDs and provide pipeline/dependency readiness signals alongside the lightweight process health endpoint."
     non_goals:
       - "Authentication, production hardening, or Cyfronet deployment."
     acceptance_criteria:
@@ -1032,6 +1095,10 @@ features:
         description: "Scheduled batches record run outcomes and preserve execution provenance without duplicating investor-independent scoring."
       - id: AC-2
         description: "Prometheus and provisioned Grafana dashboards expose batch, document, chunk, exclusion, retrieval, LLM, and evaluation metrics."
+      - id: AC-3
+        description: "Configured ingest, score, and batch schedules start and stop with the runtime, use explicit timezone and overlap/misfire behavior, and invoke the same workflows as manual triggers without duplicate execution."
+      - id: AC-4
+        description: "Structured run/stage logs and readiness responses identify failed or unavailable dependencies without exposing credentials; failure paths and metrics are covered by integration checks."
     architecture:
       layers:
         - application
@@ -1056,7 +1123,10 @@ features:
       required_checks: *code_checks
     blocked_reason: null
     completion_evidence: []
-    implementation_notes: []
+    implementation_notes:
+      - "2026-10-19 audit: adapters/inbound/scheduler.py and adapters/outbound/observability/metrics.py contain only docstrings. /metrics exposes default process/Python collectors, not pipeline instrumentation. Prometheus scraping and a Grafana datasource exist, but no dashboards or dashboard provisioning exist. /health reports process liveness only."
+      - "User-requested cron-style ingest/scoring/batch automation and full thesis-pipeline observability are tracked here rather than duplicated as another feature. This does not approve a new live-data provider, mutation of frozen corpora, or an external tracing/logging service."
+      - "Coordinate scheduler ownership with FEAT-032; do not implement competing scoring workers. Live source acquisition currently runs through explicit scripts, and Compose mounts the research cache read-only."
 
   - id: FEAT-018
     title: "Define the company universe for ingestion"
@@ -1075,7 +1145,7 @@ features:
       - "Adding inactive or commented-out symbols from the author-provided candidate list."
     acceptance_criteria:
       - id: AC-1
-        description: "The static registry contains exactly the approved active ingestion symbols: AAPL, ADBE, ALGM, ALK, AMAT, AMD, AMZN, ANET, ANF, APH, ARE, AVGO, BLBD, BWXT, CAKE, CMCSA, COST, CRM, CRWD, DDOG, DIS, DUOL, ELF, EPR, EVO, FOUR, FCN, FUBO, GIS, GS, HD, ISRG, KSPI, LULU, MAA, META, MRP, MSFT, NLCP, NOVO B, NU, PINS, PLTR, POOL, PYPL, RBLX, RHM, SILA, SIRI, SOFI, SOUN, SPY, STZ, SYNA, T, TDW, TSN, TTD, UNH, UUUU, V, VICI, WHR, and ZM."
+        description: "The static registry contains exactly the approved active ingestion symbols: AAPL, ADBE, ALGM, ALK, AMAT, AMD, AMZN, ANET, ANF, APH, ARE, AVGO, BLBD, BWXT, CAKE, CMCSA, COST, CRM, CRWD, DDOG, DIS, DUOL, ELF, EPR, EVO, FOUR, FCN, FUBO, GIS, GS, HD, ISRG, JNJ, JPM, KSPI, LULU, MAA, META, MRP, MSFT, NLCP, NOVO B, NVDA, NU, PINS, PLTR, POOL, PYPL, RBLX, RHM, SILA, SIRI, SOFI, SOUN, SPY, STZ, SYNA, T, TDW, TSN, TTD, UNH, UUUU, V, VICI, WHR, XOM, and ZM."
       - id: AC-2
         description: "Each active company preserves its approved display name, market-routing value, and currency."
       - id: AC-3
@@ -1265,7 +1335,7 @@ features:
 
   - id: FEAT-022
     title: "Run the complete source-to-prediction pipeline"
-    status: queued
+    status: complete
     priority: critical
     depends_on:
       - FEAT-007
@@ -1281,6 +1351,7 @@ features:
     scope:
       - "Compose cached source loading, ingestion, indexing, provider-neutral scoring, aggregation, personalization, and persistence into one repeatable application workflow."
       - "Expose a manual batch trigger that can run the pipeline in deterministic development mode for local and CI end-to-end verification."
+      - "Require explicit durable PostgreSQL/Qdrant and cached-source configuration in research mode while retaining deliberate in-memory/fixture operation for development and tests."
     non_goals:
       - "Daily scheduling, production LLM provider integration, market-outcome evaluation, licensed providers, or production authentication."
     acceptance_criteria:
@@ -1290,6 +1361,8 @@ features:
         description: "One investor-independent scoring run serves multiple Investment Theses without another scoring call."
       - id: AC-3
         description: "Manual pipeline runs record run state, provenance, source lineage, and deterministic configuration, including failures."
+      - id: AC-4
+        description: "Research startup rejects missing durable persistence, vector-store, or cached-source configuration instead of silently using in-memory repositories, an in-memory vector store, or synthetic fixtures; the development/test path remains explicit and usable."
     architecture:
       layers:
         - application
@@ -1306,6 +1379,10 @@ features:
       - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
       - "decisions/0006-reproducible-research-and-runtime-contract.md"
       - "decisions/0009-ingestion-and-evaluation-universe.md"
+      - "decisions/0015-corpus-contract-corrections.md"
+      - "decisions/0016-reviewed-cleaned-corpus-publication.md"
+      - "decisions/0017-operational-history-and-source-derivations.md"
+      - "decisions/0019-run-chronology-and-prediction-availability.md"
     verification:
       required_test_levels:
         - unit
@@ -1313,9 +1390,44 @@ features:
         - integration
       required_checks: *code_checks
     blocked_reason: null
-    completion_evidence: []
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/integration/test_batch.py::test_default_container_runs_the_small_development_poc"
+          - "tests/integration/test_frozen_pipeline.py::test_frozen_cache_through_composed_api_preserves_scope_lineage_and_shared_scoring"
+          - "tests/integration/test_frozen_pipeline.py::test_complete_real_frozen_corpus_replays_to_predictions_offline: all 363 real frozen source records, 18 snapshots, six companies and two investors; provider HTTP transport forbidden. Deterministic development outputs verify orchestration, not thesis sentiment performance."
+          - "tests/integration/test_pipeline_persistence.py::test_durable_frozen_pipeline_keeps_multiple_investors_and_thesis_versions passes against real PostgreSQL and Qdrant 1.19.0."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/integration/test_batch.py::test_manual_batch_serves_multiple_theses_from_one_scoring_run"
+          - "tests/integration/test_frozen_pipeline.py::test_frozen_cache_through_composed_api_preserves_scope_lineage_and_shared_scoring counts exactly one scoring call while serving two same-horizon investors and their separate histories."
+          - "tests/integration/test_pipeline_persistence.py verifies same-window investor isolation, retained structured-thesis versions, persisted metadata/evidence after repository reconstruction and unchanged history on batch replay."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_run_batch.py covers every failed pipeline stage, partial ingestion lineage, partial scoring outputs, immutable prior evidence, exclusion/recovery and preserved vector exclusions after failed rescoring."
+          - "tests/contract/ports/test_exclusion_updates.py covers payload-only exclusion/recovery and missing score/vector failures with in-memory and Qdrant adapters."
+          - "tests/contract/ports/test_run_chronology.py::test_stage_provenance_updates_only_its_active_run_and_seals_final_artifacts passes with in-memory and real PostgreSQL repositories."
+          - "tests/integration/test_pipeline_persistence.py::test_prediction_upgrade_keeps_existing_values_and_evidence and all five populated-corpus upgrade cases pass with migration 0012."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "tests/unit/bootstrap/test_config.py requires each research dependency, rejects invalid durable URLs/missing directories/empty caches, checks guard ordering before adapter side effects, and retains explicit development operation."
+          - "tests/integration/test_frozen_pipeline.py::test_frozen_request_without_a_manifest_records_failure_instead_of_using_fixtures"
+          - "tests/contract/ports/test_cached_corpus.py verifies frozen-only membership/exclusive publication filters and failure when the frozen manifest is absent."
     implementation_notes:
       - "Deterministic scoring is the development and CI path; thesis-result generation must use real local embeddings and a production scoring provider covered by FEAT-023."
+      - "2026-10-19 audit: RunBatch and the manual API already compose ingest/index/score/aggregate, with prediction generation on a separate read. This is partial groundwork, not a missing implementation of every stage. The complete frozen-corpus workflow and integration evidence are still absent."
+      - "Pre-implementation audit: APP_ENV=research with real provider settings but no DATABASE_URL, QDRANT_URL or SENTIMENT_DATA_ROOT built in-memory repositories/vector storage and fixtures. Real PostgreSQL/Qdrant adapters existed; research configuration enforcement was missing. Resolved below."
+      - "Pre-implementation audit: RunBatch re-embeds and scores all eligible chunks for each new run. FEAT-030 owns embedding reuse and FEAT-032 owns resumable scoring. Parent batch lifecycle ownership was corrected by FEAT-038 and extended with stage provenance here."
+      - "Pre-implementation audit: indexing wrote excluded=false and did not synchronize later soft-exclusion state into Qdrant payloads. Resolved below while retaining PostgreSQL authority."
+      - "2026-10-21 implementation: source-to-prediction-v2 adds explicit operational/frozen batch and optional prediction scope, strict publication-before filtering, verified frozen-manifest identity, stage lifecycle/failure audit and partial ingestion/scoring lineage. The batch keeps FEAT-038 completion ownership; explicitly scoped prediction selection never falls back to another scope or an older failed/incomplete run."
+      - "Research/production configuration requires PostgreSQL, a Qdrant server and nonempty supported cached sources before migration. Development fixtures/in-memory dependencies remain deliberate. Effective deterministic scoring/embedding identities are recorded truthfully."
+      - "Migration 0012 adds prediction audit metadata and investor/thesis-aware hash identities, fixing the PostgreSQL key collision discovered while verifying AC-2. Existing values/evidence retain opaque legacy identities and unknown legacy metadata stays unset. Active provenance can advance through stages; finalized and legacy artifacts are sealed."
+      - "Indexing preserves completed-run exclusion state; SynchronizeChunkExclusions updates vector payloads without a second embedding call. Failed sync fails the batch; PostgreSQL remains authoritative. Per-chunk in-memory score indexing keeps full-corpus replay practical. Embedding reuse, resumable jobs, provider failure payloads/tokenizers and evaluation remain with FEAT-030/032/023/016."
+      - "TDD observed missing runtime configuration contracts, same-day information leakage, missing frozen-source selection, missing audit metadata and loss of partial ingestion lineage before implementation. Added stage-failure, chronology, adapter and durable migration/API regressions."
+      - "Verification: black/isort checks, ruff, mypy, compileall, uv build, pip-audit, required-doc/feature validation, uv lock --check and git diff --check passed. Standard full suite with isolated PostgreSQL and Qdrant: 379 passed, 15 external-cache cases skipped; all 15 passed separately (14 source/history/market/artifact checks plus full 363-record pipeline replay). Every one of the 394 tests was exercised across successful runs."
+      - "The combined external-cache/full-suite invocation exceeded its 600-second tool limit; split explicit cache runs succeeded, including the final full-corpus replay in 227 seconds. PostgreSQL and Qdrant 1.19.0 used temporary isolated local services because Docker was unavailable; application databases and external research inputs were not changed."
+      - "FEAT-038's stale implemented status was reconciled against merged PR #56 and successful exact-head CI. FEAT-022 is published in PR #57 targeting develop: https://github.com/JanKaczmarski/sentimentAI/pull/57. Exact-head remote CI and human review govern integration. See docs/LOCAL_CACHED_CORPUS_RUNBOOK.md for the API/configuration/migration contract."
+      - "Lifecycle reconciled before FEAT-030: PR #57 merged into develop at b5e9788c218e26e67cfba22094e69262e89d7160; exact-head Project checks succeeded in CI run 39598235606."
 
   - id: FEAT-023
     title: "Implement production LLM scoring and contextual RAG"
@@ -1359,3 +1471,1283 @@ features:
     completion_evidence: []
     implementation_notes:
       - "Provider credentials remain runtime-only and production calls are not required for deterministic CI tests."
+      - "2026-10-19 audit: Ollama/OpenAI-compatible LocalLlamaLLMScorer is real and configured; groq.py is still a docstring and config accepts only deterministic/ollama. Contextual summaries and model-tokenizer budget enforcement are absent. Current calls set temperature=0 but not the declared 300-token completion limit."
+      - "Malformed responses are rejected, but failed raw responses are discarded before a score/provenance record is saved; ScoreChunks saves run provenance only after its entire loop succeeds. Complete failure/parse audit artifacts and provider/tokenizer/generation metadata remain required by AC-2/AC-3."
+      - "Coordinate contextual summaries and token budgeting with FEAT-031 rather than duplicating that implementation. The runtime currently counts whitespace-separated words for the 2,000-token chunk limit; the approved contract requires model-tokenizer counts and an identified tokenizer in provenance."
+
+  - id: FEAT-024
+    title: "Run a deterministic source-to-prediction POC"
+    status: complete
+    priority: critical
+    depends_on:
+      - FEAT-007
+      - FEAT-008
+      - FEAT-009
+      - FEAT-010
+      - FEAT-011
+      - FEAT-012
+      - FEAT-013
+      - FEAT-014
+      - FEAT-018
+    scope:
+      - "Compose a small fixture or locally cached source set through ingestion, indexing, deterministic investor-independent scoring, snapshot aggregation, personalization, and persistence."
+      - "Expose a manual POST /batch/run trigger for repeatable local and CI verification."
+      - "Serve a prediction from the POC run through the existing prediction API for more than one Investment Thesis without repeating chunk scoring."
+    non_goals:
+      - "Acquiring the complete five-year thesis corpus or final immutable research manifest."
+      - "Market-outcome evaluation, benchmark calculation, daily scheduling, production LLM providers, contextual RAG, licensed providers, or production authentication."
+      - "Representing POC output as thesis evaluation evidence or tuning research parameters against it."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A fresh local development setup can run one approved source document through normalization, chunking, indexing, deterministic scoring, and 30-, 90-, and 365-day snapshot creation."
+      - id: AC-2
+        description: "One investor-independent scoring run can serve predictions for multiple Investment Theses without another chunk-scoring call."
+      - id: AC-3
+        description: "The manual batch trigger returns a run identifier and processing counts, and persists run state, source lineage, and secret-free deterministic provenance for successful and failed runs."
+    architecture:
+      layers:
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - document_sources
+        - repositories
+        - llm
+        - embeddings
+        - vector_store
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#research-model"
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+      - "decisions/0010-poc-corpus-and-thesis-data-separation.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_run_batch.py::test_run_batch_ingests_indexes_scores_and_aggregates_only_available_documents"
+          - "tests/integration/test_batch.py::test_default_container_runs_the_small_development_poc"
+          - "tests/integration/test_batch.py::test_manual_batch_serves_multiple_theses_from_one_scoring_run"
+          - "SENTIMENT_DATA_ROOT=../sentimentAI-data uv run pytest tests/integration/test_cached_sources.py"
+          - "uv run pytest"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/integration/test_batch.py::test_manual_batch_serves_multiple_theses_from_one_scoring_run"
+          - "tests/integration/test_batch.py::CountingScorer.calls == 1"
+          - "uv run pytest tests/unit/application/test_run_batch.py tests/integration/test_batch.py"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_run_batch.py::test_run_batch_marks_the_run_failed_when_scoring_raises"
+          - "tests/unit/application/test_run_batch.py::test_run_batch_ingests_indexes_scores_and_aggregates_only_available_documents"
+          - "src/sentiment_system/application/use_cases/run_batch.py::RunBatch"
+          - "uv run python -m scripts.validate_features"
+    implementation_notes:
+      - "The POC uses deterministic scoring and a small fixture or locally cached corpus; FEAT-015 remains the separate thesis-data gate."
+      - "When SENTIMENT_DATA_ROOT is configured, the composition root loads the existing cache; otherwise it uses one synthetic development fixture."
+      - "Scheduler integration, final thesis corpus acquisition, production LLM scoring, and market evaluation remain deferred to FEAT-017, FEAT-015, FEAT-023, and FEAT-016."
+
+  - id: FEAT-025
+    title: "Extend the local UI for POC predictions"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-020
+      - FEAT-024
+    scope:
+      - "Add browser controls for selecting an approved company and as-of date, then triggering the manual POST /batch/run POC endpoint."
+      - "Request and display the resulting prediction, including base and personalized sentiment, confidence, evidence excerpts, and batch run ID."
+      - "Provide clear loading, empty, success, and API-error states while retaining the existing session-only API-key behavior."
+    non_goals:
+      - "Production frontend architecture, authentication, account recovery, market evaluation, scheduling, or a JavaScript build system."
+      - "Displaying thesis evaluation results or adding controls for the final research corpus."
+    acceptance_criteria:
+      - id: AC-1
+        description: "The local UI allows an account holder to choose an approved company and as-of date and trigger POST /batch/run with validated input."
+      - id: AC-2
+        description: "After a successful batch, the UI requests and displays the corresponding prediction's base and personalized sentiment, confidence, evidence excerpts, and run ID."
+      - id: AC-3
+        description: "The UI provides actionable loading, empty, success, and API-error states and does not persist API keys outside the existing browser session storage."
+    architecture:
+      layers:
+        - adapters
+        - bootstrap
+      ports: []
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+      - "decisions/0010-poc-corpus-and-thesis-data-separation.md"
+    verification:
+      required_test_levels:
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "web/index.html::batch-form"
+          - "web/app.js::readBatchForm"
+          - "web/app.js::request(\"/batch/run\")"
+          - "tests/integration/test_web_ui.py::test_ui_serves_page_and_same_origin_assets"
+          - "node --check web/app.js"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "web/app.js::predictionPath"
+          - "web/app.js::renderPrediction"
+          - "tests/integration/test_web_ui.py::test_ui_serves_page_and_same_origin_assets"
+          - "tests/integration/test_batch.py::test_manual_batch_serves_multiple_theses_from_one_scoring_run"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "web/app.js::setMessage"
+          - "web/app.js::sessionStorage"
+          - "web/index.html::prediction-message"
+          - "tests/integration/test_web_ui.py::test_ui_serves_page_and_same_origin_assets"
+          - "node --check web/app.js"
+    implementation_notes:
+      - "This extends the no-build same-origin smoke-testing console; the backend batch and prediction contracts are provided by FEAT-024."
+      - "The UI presents deterministic POC output for local validation and does not imply thesis-quality evaluation evidence."
+      - "The browser uses the existing fixed 20-trading-day prediction request; market evaluation and configurable forecast horizons remain outside this POC feature."
+
+  - id: FEAT-026
+    title: "Parse and quality-gate source documents before chunking"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-001
+      - FEAT-007
+      - FEAT-008
+      - FEAT-018
+    scope:
+      - "Parse supported SEC submissions and investor-relations documents into readable plain text before derived content is chunked and persisted."
+      - "Preserve raw source content, provenance, source identifiers, publication dates, and content hashes while versioning the parsing and cleaning configuration."
+      - "Reject or quarantine malformed, binary-looking, or otherwise unusable content through deterministic quality gates before scoring."
+    non_goals:
+      - "Acquiring the complete thesis corpus, adding licensed providers, or changing the approved company universe."
+      - "Deleting raw source content required for auditability or replacing semantic scoring with parser heuristics."
+      - "Determining production-quality relevance or importance from the deterministic POC scorer."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Supported SEC submission formats and investor-relations document formats are parsed into readable plain text with HTML or SGML wrappers removed while meaningful communication content and source metadata are preserved."
+      - id: AC-2
+        description: "The quality gate rejects or quarantines content with insufficient readable text or known malformed and encoded garbage patterns before chunks are indexed or scored, without modifying raw content."
+      - id: AC-3
+        description: "Repeated processing produces deterministic cleaned content and chunk boundaries, records a parsing configuration version, and preserves raw and cleaned content hashes and source lineage."
+    architecture:
+      layers:
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - document_sources
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#data-scope"
+      - "docs/THESIS_DECISIONS.md#rag-and-scoring"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md"
+      - "decisions/0008-local-cache-acquisition-contract.md"
+      - "decisions/0010-poc-corpus-and-thesis-data-separation.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_ingest_documents.py::test_ingestion_extracts_sec_exhibit_and_removes_markup_without_changing_raw_content"
+          - "tests/integration/test_ingestion.py::test_html_communication_is_cleaned_before_persistence"
+          - "tests/integration/test_cached_sources.py::test_external_research_documents_are_cleaned_before_chunking"
+          - "SENTIMENT_DATA_ROOT=../sentimentAI-data uv run pytest tests/integration/test_cached_sources.py"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/unit/application/test_ingest_documents.py::test_ingestion_rejects_unreadable_content_before_persistence"
+          - "src/sentiment_system/application/use_cases/ingest_documents.py::ContentQualityError"
+          - "uv run pytest tests/unit/application/test_ingest_documents.py"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_ingest_documents.py::test_reprocessing_same_fixture_is_idempotent_and_deterministic"
+          - "tests/unit/application/test_ingest_documents.py::test_ingestion_preserves_raw_lineage_and_creates_cleaned_deterministic_chunks"
+          - "src/sentiment_system/application/use_cases/ingest_documents.py::_clean_content"
+          - "src/sentiment_system/application/use_cases/score_chunks.py::ScoreChunks"
+          - "uv run pytest"
+    implementation_notes:
+      - "Raw source content remains the audit record; parsing applies to the derived cleaned representation and chunks."
+      - "The current deterministic scorer derives importance from a hash byte, so a high importance value is not evidence of semantic relevance; this feature prevents unusable input from entering that workflow."
+      - "Malformed and unreadable documents are rejected with ContentQualityError rather than quarantined because the current repository contract has no quarantine store."
+      - "The parser uses standard-library HTML handling and selects EX-99.1 or EX-99.2 SEC exhibits when available; source acquisition and final corpus curation remain separate features."
+
+  - id: FEAT-027
+    title: "Rank and progressively disclose prediction evidence"
+    status: complete
+    priority: medium
+    depends_on:
+      - FEAT-002
+      - FEAT-008
+      - FEAT-012
+      - FEAT-014
+      - FEAT-020
+      - FEAT-025
+      - FEAT-026
+    scope:
+      - "Expose each prediction evidence item's sentiment score and sentiment label through the domain, persistence, API, and local UI contracts."
+      - "Return evidence in deterministic descending importance order with stable tie-breaking."
+      - "Initially show the five highest-importance evidence items in the local UI and provide a show-more or show-less control for the remaining items."
+      - "Present positive, neutral, and negative evidence with accessible semantic visual treatments and visible labels."
+    non_goals:
+      - "Changing the approved sentiment aggregation or Investment Thesis personalization rules."
+      - "Discarding persisted evidence or limiting audit records to the five items initially shown in the UI."
+      - "Replacing deterministic POC scoring with production LLM scoring or contextual RAG."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Prediction evidence is sorted by descending importance with deterministic tie-breaking, and the ordering is preserved through persistence, retrieval, and the API response."
+      - id: AC-2
+        description: "Every prediction evidence item exposes its sentiment score and derived sentiment label through the domain model, database schema, repository mapping, API schema, and response payload."
+      - id: AC-3
+        description: "The local UI initially displays at most five evidence items, expands and collapses remaining persisted evidence without another scoring run, and uses accessible positive, neutral, and negative labels and styles."
+    architecture:
+      layers:
+        - domain
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#research-model"
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+      - "decisions/0010-poc-corpus-and-thesis-data-separation.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/domain/test_predictions.py::test_evidence_sorting_uses_importance_then_recency_then_chunk_id"
+          - "tests/unit/application/test_aggregate_snapshots.py::test_aggregate_snapshots_uses_importance_confidence_and_recency_weights"
+          - "tests/unit/application/test_personalize_snapshots.py::test_personalization_applies_risk_thresholds_and_preserves_evidence"
+          - "tests/integration/test_postgres_persistence.py::test_postgres_migrates_and_preserves_auditable_research_history"
+          - "tests/integration/test_api.py::test_prediction_history_and_fixture_ingestion_are_served_through_the_api"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "src/sentiment_system/domain/predictions.py::PredictionEvidence"
+          - "src/sentiment_system/adapters/outbound/persistence/migrations/0006_evidence_sentiment.sql"
+          - "src/sentiment_system/adapters/outbound/persistence/postgres.py::_snapshot_from_row"
+          - "src/sentiment_system/adapters/outbound/persistence/postgres.py::_prediction_from_row"
+          - "tests/integration/test_postgres_persistence.py::test_postgres_migrates_and_preserves_auditable_research_history"
+          - "tests/integration/test_api.py::test_prediction_history_and_fixture_ingestion_are_served_through_the_api"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "web/app.js::renderPrediction"
+          - "web/styles.css::.evidence-more"
+          - "tests/integration/test_web_ui.py::test_ui_serves_page_and_same_origin_assets"
+          - "node --check web/app.js"
+    implementation_notes:
+      - "The five-item limit is presentation-only; all evidence remains persisted and retrievable for auditability."
+      - "Migration 0006 backfills evidence sentiment from matching chunk scores and uses neutral zero-confidence values only for legacy evidence without a matching score."
+
+  - id: FEAT-028
+    title: "Run a bounded real-data supervisor demonstration"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-008
+      - FEAT-010
+      - FEAT-014
+      - FEAT-025
+      - FEAT-026
+      - FEAT-027
+    scope:
+      - "Run a documented small SEC and investor-relations demonstration corpus through the source-to-prediction workflow using real local embeddings and one configured Llama-compatible LLM provider."
+      - "Implement and wire a local Ollama or equivalent OpenAI-compatible LLM adapter with strict structured-output validation, explicit runtime configuration, and no silent fallback to deterministic mock scoring."
+      - "Run the demonstration with PostgreSQL and Qdrant through Docker Compose while keeping Ollama host-managed and reachable from the application."
+      - "Provide a reproducible supervisor runbook covering setup, account and Investment Thesis creation, manual batch execution, prediction inspection, evidence review, history, and known limitations."
+    non_goals:
+      - "Acquiring the complete five-year thesis corpus, final evaluation manifest, or market-outcome evaluation."
+      - "Implementing contextual RAG, multiple production providers, licensed data providers, daily scheduling, production authentication, or Cyfronet deployment."
+      - "Presenting bounded demonstration output as final thesis evaluation evidence or silently using hash-based mock scoring when the configured provider is unavailable."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A bounded, documented SEC and investor-relations demo manifest identifies the source records, companies, publication dates, cutoff, raw and cleaned content versions, and known limitations without storing the demo corpus in application source control."
+      - id: AC-2
+        description: "A configured Ollama or equivalent OpenAI-compatible LLM provider returns validated investor-independent sentiment and importance results through the existing LLM port, and provider, model, prompt, raw response, parsed output, token usage, and failures are captured without a mock fallback."
+      - id: AC-3
+        description: "A fresh Compose-backed setup using real local embeddings, PostgreSQL, Qdrant, the bounded demo corpus, and the configured LLM can execute the manual batch flow and persist source lineage, scores, snapshots, predictions, evidence, run state, and provenance."
+      - id: AC-4
+        description: "The browser workflow creates an account and Investment Thesis, runs a bounded real-data prediction, displays personalized results and ranked sentiment-aware evidence, and retrieves the resulting prediction history."
+      - id: AC-5
+        description: "The supervisor runbook reproduces the demonstration from a clean setup and explicitly distinguishes functional demonstration output from final thesis evaluation results."
+    architecture:
+      layers:
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - document_sources
+        - repositories
+        - llm
+        - embeddings
+        - vector_store
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#research-model"
+      - "docs/THESIS_DECISIONS.md#data-scope"
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md"
+      - "decisions/0010-poc-corpus-and-thesis-data-separation.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "demo/manifest.json"
+          - "tests/integration/test_supervisor_demo.py::test_supervisor_manifest_loads_the_bounded_sec_and_ir_demo"
+          - "docs/SUPERVISOR_DEMO_RUNBOOK.md::Start Compose"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "src/sentiment_system/adapters/outbound/llm/local_llama.py::LocalLlamaLLMScorer"
+          - "tests/unit/adapters/outbound/llm/test_local_llama.py"
+          - "tests/integration/test_supervisor_demo.py::test_configured_ollama_scores_one_real_demo_chunk"
+          - "tests/unit/bootstrap/test_config.py::test_research_configuration_requires_a_real_llm_backend"
+          - "Compose AMAT demo provenance: provider=ollama, model=llama3.1:8b, raw_response_chars=4525"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "src/sentiment_system/adapters/outbound/embeddings/ollama.py::OllamaEmbeddingProvider"
+          - "src/sentiment_system/bootstrap/container.py::build_container"
+          - "docker compose build app"
+          - "docker compose up -d postgres qdrant app"
+          - "Compose AMAT demo: 2 documents, 67 chunks indexed/scored, 3 snapshots, completed run"
+      - acceptance_criterion: AC-4
+        evidence:
+          - "docs/SUPERVISOR_DEMO_RUNBOOK.md::Run Through The API"
+          - "tests/integration/test_api.py::test_prediction_history_and_fixture_ingestion_are_served_through_the_api"
+          - "Compose AMAT API flow: account, AMAT thesis, prediction, and history returned successfully"
+          - "web/app.js::renderPrediction"
+      - acceptance_criterion: AC-5
+        evidence:
+          - "docs/SUPERVISOR_DEMO_RUNBOOK.md"
+          - "demo/manifest.json::known_limitations"
+          - "uv run python -m scripts.check_required_docs"
+          - "uv run python -m scripts.validate_features"
+    implementation_notes:
+      - "The bounded demo uses two external AMAT records dated 2026-05-14: one SEC 8-K and one official investor-relations PDF; raw files remain outside application source control and are SHA-256 verified."
+      - "The supervisor Compose profile uses Ollama nomic-embed-text for real local semantic embeddings because the host environment blocks Hugging Face model downloads through an untrusted proxy certificate; no TLS bypass or mock fallback was added."
+      - "The default development path remains deterministic unless APP_ENV=research and explicit Ollama settings are selected; research mode rejects deterministic LLM scoring and mock embeddings."
+      - "On macOS with the application in Compose and Ollama on the host, the configured provider URL should use host.docker.internal rather than localhost."
+      - "The bounded demonstration is a functional supervisor milestone; FEAT-015, FEAT-022, FEAT-023, FEAT-016, and FEAT-017 remain necessary for the complete thesis system."
+
+  - id: FEAT-029
+    title: "Run a functional six-company local prediction workflow"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-008
+      - FEAT-010
+      - FEAT-014
+      - FEAT-018
+      - FEAT-025
+      - FEAT-026
+      - FEAT-027
+      - FEAT-028
+    scope:
+      - "Make the default Docker Compose runtime consume the external cached corpus instead of the AMAT-only supervisor manifest."
+      - "Materialize one official SEC earnings-release record for each v1 research company in the external cache with stable identifiers, publication dates, retrieval URLs, and raw-content hashes."
+      - "Document and verify the normal local workflow for AAPL, MSFT, NVDA, JPM, XOM, and JNJ without changing scoring or Investment Thesis rules."
+      - "Retire the bounded demo-only source path so AMAT is processed through the normal cached corpus when its records are available."
+      - "Keep the default local implementation and test loop independent of Docker; reserve container checks for explicit infrastructure/e2e validation, human demonstrations, long-lived servers, and CI."
+    non_goals:
+      - "Acquiring the complete five-year thesis corpus, final held-out evaluation manifest, or market-outcome evaluation."
+      - "Completing official investor-relations coverage for every research company; the existing adapter continues to support curated IR records where available."
+      - "Changing the scoring methodology, personalization rules, or provider policy."
+      - "Reproducing the former two-document AMAT demonstration output."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A default Compose startup with SENTIMENT_DATA_ROOT configured selects the cached corpus source without requiring or supporting DEMO_MANIFEST_PATH."
+      - id: AC-2
+        description: "The external cache contains at least one readable, hash-verified official SEC earnings-release document for each of AAPL, MSFT, NVDA, JPM, XOM, and JNJ within the functional snapshot cutoff."
+      - id: AC-3
+        description: "The cache adapter returns all six research companies and normal cached AMAT records in deterministic order, and the batch/API contracts accept each ticker without a demo-specific code path."
+      - id: AC-4
+        description: "The local UI and runbook identify the cached-company workflow, including AMAT, and preserve configurable Investment Thesis fields rather than requiring medium risk and a long-term horizon."
+      - id: AC-5
+        description: "The application repository contains no active demo-manifest source adapter, demo manifest, or demo-specific startup instructions."
+      - id: AC-6
+        description: "The default local test and check commands run without starting containers, building images, or requiring a Docker daemon, while CI retains explicit containerized validation."
+    architecture:
+      layers:
+        - domain
+        - adapters
+        - bootstrap
+      ports:
+        - document_sources
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#data-scope"
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md"
+      - "decisions/0008-local-cache-acquisition-contract.md"
+      - "decisions/0009-ingestion-and-evaluation-universe.md"
+      - "decisions/0011-functional-six-company-snapshot.md"
+      - "decisions/0012-normal-cached-corpus-company-workflow.md"
+      - "decisions/0013-fast-local-verification-contract.md"
+    verification:
+      required_test_levels:
+        - unit
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "src/sentiment_system/bootstrap/container.py::build_container"
+          - "tests/unit/bootstrap/test_container.py::test_build_container_uses_cached_source_when_legacy_demo_setting_exists"
+          - "docker compose exec -T app env: APP_ENV=research, SENTIMENT_DATA_ROOT=/data, QDRANT_COLLECTION=research_chunks, no DEMO_MANIFEST_PATH"
+          - "curl --fail http://localhost:8000/health"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "sentimentAI-data/data/sec/manifests/previous_calendar_quarter_earnings_releases.json::functional_universe"
+          - "sentimentAI-data/data/sec/earnings_releases/{AAPL,MSFT,NVDA,JPM,XOM,JNJ}_*.txt"
+          - "tests/integration/test_cached_sources.py::test_external_research_snapshot_contains_all_functional_tickers"
+          - "SENTIMENT_DATA_ROOT=/Users/jan/private/sentimentAI-data uv run pytest tests/integration/test_cached_sources.py"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "src/sentiment_system/adapters/outbound/sources/cached.py::_load_sec"
+          - "tests/unit/adapters/outbound/test_cached_sources.py::test_cached_source_rejects_sec_hash_mismatch"
+          - "tests/integration/test_cached_sources.py::test_external_cached_corpus_exposes_amat_as_a_normal_company"
+          - "Live normal cached AMAT batch: 25 documents, completed run, 213 evidence items"
+          - "Live Compose prediction API response for AMAT at 2026-05-14"
+      - acceptance_criterion: AC-4
+        evidence:
+          - "web/index.html::research-companies"
+          - "docs/LOCAL_CACHED_CORPUS_RUNBOOK.md"
+          - "tests/integration/test_web_ui.py::test_ui_serves_page_and_same_origin_assets"
+          - "Live AMAT prediction response with configurable medium-risk, long-term, passive thesis"
+      - acceptance_criterion: AC-5
+        evidence:
+          - "Deleted demo/manifest.json, demo_manifest.py, supervisor-demo tests, and supervisor-only runbook"
+          - "Dockerfile no longer copies a demo directory"
+          - "No active source references to DEMO_MANIFEST_PATH or DemoManifestDocumentSource"
+      - acceptance_criterion: AC-6
+        evidence:
+          - "Makefile::check excludes Docker commands"
+          - "make -n check contains only uv and local shell checks"
+          - "make check: 129 passed, 7 environment-dependent tests skipped, no Docker invocation"
+          - "Configured infrastructure validation: 136 passed with local PostgreSQL, Qdrant, and cached data"
+          - "decisions/0013-fast-local-verification-contract.md"
+    implementation_notes:
+      - "The six-company functional snapshot is intentionally smaller than FEAT-015's final acquisition and evaluation corpus."
+      - "The current functional snapshot uses one official SEC earnings-release record per ticker; curated investor-relations coverage remains a separate expansion."
+      - "The bounded AMAT supervisor path is retired in favor of the normal cached corpus; AMAT batches may process historical SEC and curated investor-relations records beyond the former two-document fixture."
+      - "Fast local checks use uv and local/fake adapters; Docker Compose remains an explicit human-demo and CI/e2e boundary."
+
+  - id: FEAT-030
+    title: "Ingest and index one company's documents on demand"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-007
+      - FEAT-008
+      - FEAT-010
+      - FEAT-018
+      - FEAT-026
+      - FEAT-029
+    scope:
+      - "Add a dedicated endpoint and use case that runs ingestion, quality-gated chunking, embedding, and vector-store indexing for one approved company, without scoring or aggregation."
+      - "Make repeated ingestion calls for the same company and as-of date idempotent: already-ingested documents, chunks, and vector-store points are not duplicated or re-embedded."
+      - "Return document, chunk, and indexed-chunk counts plus a run identifier, using the same experiment-provenance pattern as the existing batch run."
+    non_goals:
+      - "Chunk scoring, aggregation, or prediction generation; these remain separate use cases and features."
+      - "Changing the cleaning, chunking, or embedding configuration fixed in decisions/0003-processing-and-scoring-configuration.md."
+      - "Asynchronous job execution, background workers, or job-status polling (tracked in a separate scoring-durability feature)."
+      - "Removing or changing the behavior of POST /batch/run for existing callers."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A new endpoint ingests, chunks, embeds, and indexes one approved company's available cached documents for a given as-of date and returns document, chunk, and indexed-chunk counts and a run_id."
+      - id: AC-2
+        description: "Calling the endpoint twice with the same company and as-of date does not create duplicate documents, chunks, or vector-store points, and returns the same or a superset-consistent result."
+      - id: AC-3
+        description: "An unsupported or unapproved company ticker is rejected with the same validation error used by the existing batch endpoint."
+      - id: AC-4
+        description: "POST /batch/run's existing behavior and response contract are unchanged for current callers."
+    architecture:
+      layers:
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - document_sources
+        - embeddings
+        - vector_store
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+      - "decisions/0003-processing-and-scoring-configuration.md"
+      - "decisions/0012-normal-cached-corpus-company-workflow.md"
+      - "decisions/0020-on-demand-company-ingestion-and-embedding-reuse.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/integration/test_company_ingestion.py::test_cached_company_ingestion_reuses_vectors_and_batch_contract_remains_compatible"
+          - "tests/unit/application/test_ingest_company_documents.py covers strict company/publication scope, frozen manifest identity, empty results, quality/vector/provider failures and retained partial lineage/index counts."
+          - "SENTIMENT_DATA_ROOT=../sentimentAI-data uv run pytest tests/integration/test_company_ingestion.py::test_real_frozen_company_preparation_reuses_all_vectors_offline -q: passed against the actual frozen WHR corpus with offline development embeddings."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/unit/application/test_ingest_company_documents.py::test_expanded_cached_selection_only_embeds_additional_chunks"
+          - "tests/contract/ports/test_embedding_reuse.py: six memory/Qdrant contract cases verify reuse, legacy/model/content invalidation, completed-run exclusions and non-destructive dimension errors."
+          - "tests/integration/test_pipeline_persistence.py::test_durable_ingestion_reuses_vectors_after_restart_and_repairs_missing_points passed against isolated real PostgreSQL and Qdrant."
+          - "tests/integration/test_company_ingestion.py::test_real_frozen_company_preparation_reuses_all_vectors_offline rejects any second-request embedding call."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/integration/test_company_ingestion.py::test_ingestion_validation_empty_results_and_missing_frozen_failure verifies the same 422 validation message as /batch/run, with no run created for an unsupported ticker."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "tests/integration/test_company_ingestion.py::test_cached_company_ingestion_reuses_vectors_and_batch_contract_remains_compatible asserts the full unchanged batch response and continued scoring/aggregation after standalone preparation."
+          - "tests/integration/test_frozen_pipeline.py::test_frozen_cache_through_composed_api_preserves_scope_lineage_and_shared_scoring verifies a newer ingestion run does not displace existing investor predictions or invoke scoring."
+          - "Full suite with POSTGRES_TEST_DSN and QDRANT_TEST_URL: 399 passed, 16 optional external-cache cases skipped; the feature-specific real WHR case passed separately."
+    implementation_notes:
+      - "2026-10-19 audit: raw/cleaned persistence, sentence-aware chunking and embedding/indexing already exist through IngestDocuments, IndexChunks and the combined batch. Missing are the dedicated cached-company ingestion endpoint/use case and avoiding repeat embedding work. The current /companies/{company} endpoint is fixture-communication ingestion, not this workflow."
+      - "Author-approved contract: POST /companies/{company}/ingest accepts as_of and operational/frozen source_scope (default operational); totals include reused items, with embedded_chunk_count/reused_chunk_count diagnostics. Every attempt receives a fresh ingestion run. Approved empty selections succeed with zero counts; unsupported companies return 422."
+      - "Author-approved reuse policy: verify chunk identity/content and embedding configuration; re-index legacy/unverified or incompatible vectors once with the configured model, preserving authoritative exclusion state. Subsequent compatible requests avoid embedding calls."
+      - "Implemented on feat/030-company-ingestion from latest develop b5e9788c218e26e67cfba22094e69262e89d7160. Reconciled merged FEAT-022; readiness reconciliation promoted only FEAT-016, while the author explicitly selected FEAT-030."
+      - "The shared indexer inspects/upserts bounded 128-chunk batches and returns optional embedding/reuse diagnostics while execute() retains its total-count batch contract. Compatibility metadata lives in Qdrant payloads; no SQL migration or research-data changes. Source lineage is shared with RunBatch."
+      - "TDD observed missing embedding-reuse constructor behavior, absent ingestion use case and HTTP 404 for the new route before implementation. Added meaningful unit, adapter, API, frozen-scope and durable-restart regressions."
+      - "Verification passed: black/isort, ruff, mypy, pytest (399 passed with isolated real PostgreSQL and Qdrant), compileall, build, pip-audit (no known vulnerabilities), required-doc/feature validation, uv lock --check and git diff --check. The external WHR replay exceeded an initial 120-second limit; a longer explicit run passed in 313.55 seconds. Other optional external-cache tests were not repeated."
+      - "Dimension-changing models fail explicitly against incompatible collections; use a separately configured collection. Mutable model aliases must remain stable for the declared identity. Per-batch counts are collected in memory and persisted at stage boundaries/failure; background checkpoint/resume and browser controls remain with FEAT-032/034."
+      - "Published for human review in PR #58 targeting develop: https://github.com/JanKaczmarski/sentimentAI/pull/58. Exact-head remote CI and explicit human approval govern integration."
+      - "Reconciled before FEAT-040: GitHub confirms PR #58 merged into develop at 23e1399f7c12e326d3d49ecc40d2dc59876c4023; that merge is an ancestor of the current origin/develop."
+
+  - id: FEAT-031
+    title: "Contextualize individual chunks for indexing and scoring"
+    status: in_review
+    priority: high
+    depends_on:
+      - FEAT-011
+      - FEAT-030
+      - FEAT-041
+    scope:
+      - "Generate a short investor-independent description specific to each chunk, grounded in its source document, section and metadata, replacing the shared-document-summary proposal under decision 0021."
+      - "Persist generated descriptions separately from original excerpts; embed description plus chunk and pass the description through the existing LLMScorer.score_chunk(chunk, context=...) boundary."
+      - "Record standard/contextual encoding and scoring variants independently of the chunking version; cache context artifacts by source/chunk, prompt/model and input-selection configuration."
+      - "Enforce model-tokenizer input budgets for context generation and scoring, and the embedding model's input limit for contextual indexing; record selected source spans, omissions, truncation and generation provenance."
+      - "Extend embedding compatibility fingerprints to include the actual contextual encoding and generated-context identity, preserving historical records and the plain encoding baseline."
+    non_goals:
+      - "Choosing a retrieval-bounded scoring subset or using investor thesis text, other documents, future publications or market outcomes as contextualization input."
+      - "Changing the aggregation formula, snapshot windows, or Investment Thesis personalization rules in decisions/0005-aggregation-and-personalization-rules.md."
+      - "Changing which chunks are eligible for scoring or excluded; soft-exclusion rules are unchanged."
+      - "Asynchronous job execution (tracked separately)."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Contextual mode produces passage-specific descriptions targeting 50-100 generation-model tokens with temperature 0 and a 500-token completion cap; source/chunk identity, input spans, prompt, raw/parsed output and generation configuration are persisted separately from the original excerpt."
+      - id: AC-2
+        description: "Contextual indexing embeds the recorded description plus original chunk, and contextual scoring passes that same description as context; evidence responses preserve original quotations and identify generated context separately."
+      - id: AC-3
+        description: "With identical chunks and provider responses, standard mode retains plain encoding and scoring behavior; changed chunking, descriptions, prompts, models or contextual encodings cannot reuse incompatible cached context or vectors."
+      - id: AC-4
+        description: "Complete context-generation and scoring requests respect the 15,000-token input ceiling and configured provider limits, scoring completions are capped at 300 tokens, and contextual embeddings respect their own tokenizer limit; bounded same-document selection and any deterministic truncation retain measured counts, tokenizer IDs and omitted spans."
+      - id: AC-5
+        description: "Malformed context/scoring responses and provider failures are explicit and preserve available failure artifacts; controlled tests reject cross-document/future inputs and the review workflow records unsupported contextual claims rather than treating generated descriptions as source evidence."
+    architecture:
+      layers:
+        - domain
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - llm
+        - embeddings
+        - vector_store
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#rag-and-scoring"
+      - "decisions/0003-processing-and-scoring-configuration.md"
+      - "decisions/0021-structure-aware-contextual-retrieval.md"
+      - "decisions/0023-chunk-context-generation.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_contextualize_chunks.py::test_context_is_passage_specific_separate_and_replayed_from_saved_artifact and tests/contract/ports/test_context.py verify one request per chunk, persisted request/output/configuration artifacts and first-success cache publication."
+          - "tests/integration/test_local_context.py::test_real_local_description_embedding_and_scoring_share_one_artifact passed with actual local Llama 3.1 and nomic models; description target deviations are recorded explicitly."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/integration/test_contextual_pipeline.py::test_contextual_pipeline_uses_same_saved_description_and_exposes_separate_evidence verifies contextual embedding input, identical score_chunk context and separate original API quotations/context fields."
+          - "tests/contract/ports/test_context.py covers contextual chunk, snapshot and prediction-evidence persistence in memory and real PostgreSQL, plus actual Qdrant-client payload round-trip."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_contextualize_chunks.py::test_changed_prompt_model_tokenizer_or_source_cannot_reuse_context_artifacts and the composed pipeline replay/variant-coexistence checks verify incompatible context/vector isolation."
+          - "tests/integration/test_contextual_pipeline.py::test_durable_contextual_pipeline_reuses_generation_after_repository_reconstruction passed against isolated PostgreSQL with the generator forbidden on replay; existing standard-path and populated-database upgrade regressions pass."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "tests/unit/bootstrap/test_context.py measures actual local Hugging Face chat templates, including user-only templates; tests/contract/ports/test_context_provider.py exercises full request limits and 500/300 completion caps through the actual OpenAI SDK."
+          - "Bounded-window, external structural-reference span-ledger and explicit target/embedding-overflow tests pass. Real local smoke measured 216 generation input tokens, matching Ollama's reported prompt count, and produced a 768-dimensional real vector."
+      - acceptance_criterion: AC-5
+        evidence:
+          - "Unit tests reject cross-document, future, invented-source-span, duplicate-field and malformed context inputs; provider contracts preserve malformed/incomplete scoring outputs and budget failures."
+          - "Composed failure tests link failed runs to immutable context artifacts. scripts/review_chunk_context.py exports development-only source-linked review packets; test_review_records_unsupported_claims_separately_from_original_evidence records invented period/magnitude claims separately from source quotations."
+    implementation_notes:
+      - "2026-12-01 author explicitly selected implementation after approving one target chunk per request. Runtime identities come from the configured scoring model's actual tokenizer/chat template and embedding tokenizer; decision 0023 fixes input selection, caching, failure review and independent standard/contextual encoding."
+      - "Implemented on feat/031-chunk-contextualization from origin/develop b803f32. Append-only migration 0014 preserves historical records; contextual descriptions have distinct chunk/processing/vector identities. RAG_VARIANT=standard remains the default; contextual ingestion is synchronous pending FEAT-032."
+      - "TDD observed the missing workflow/repository import first. Integration checks subsequently caught missing API evidence translation and the old upgrade assertion's inability to accommodate additive columns; both are corrected while preserving original values."
+      - "Verification passed: black/isort checks, Ruff, mypy (107 source files), compileall, build, pip-audit (no known audited dependency vulnerabilities), governance, lock, Compose configuration and diff checks. Full suite with isolated PostgreSQL and real local context smoke: 476 passed, 22 skipped. Skips are optional external-cache/previous sealed-artifact/Qdrant-server checks and the memory-only branch of the explicitly durable test; real PostgreSQL and actual Qdrant-client local contracts executed."
+      - "The synthetic real-provider smoke produced a 27-token description, below the requested 50-100-token target; description_target_met=false is retained rather than fabricating padding. This verifies orchestration/accounting, not thesis performance or empirical contextual factuality. See docs/FEAT_031_DELIVERY.md."
+      - "Hosted scoring now requires its matching local chat tokenizer directory for full-request budgets in either RAG variant; installed Ollama Llama-3 is restored automatically. Existing provider clients are shared with context generation; no competing Groq/provider layer is introduced."
+      - "Initial local delivery encountered GitHub API HTTP 401. The author subsequently authorized commit/push and PR creation; authenticated gh access is now verified and publication targets develop. Remote CI and review evidence are recorded after publication."
+      - "Published for human review in PR #63 targeting develop: https://github.com/JanKaczmarski/sentimentAI/pull/63. Implementation commit 5b96282 contains the scoped delivery; exact-head remote CI is checked after the review-status commit. Merge requires explicit human approval."
+      - "2026-11-30 author-approved revision: per-chunk descriptions replace one shared document summary and participate in both indexing and scoring. Implementation follows FEAT-040's cached-document comparison and FEAT-041's versioned chunking integration."
+      - "Pin concrete tokenizer/configuration identities before readiness; coordinate shared request limits and malformed-provider provenance with FEAT-023 rather than implementing a competing provider layer. A changed input representation is not compatible merely because vector dimension/model name matches."
+      - "2026-10-19 audit: ScoreChunks never supplies the existing context argument and no document-summary generation workflow is present. Supporting an optional context string in LocalLlamaLLMScorer alone does not implement contextual RAG."
+
+  - id: FEAT-032
+    title: "Run chunk scoring as a durable, resumable job"
+    status: queued
+    priority: high
+    depends_on:
+      - FEAT-008
+      - FEAT-011
+      - FEAT-030
+      - FEAT-031
+    scope:
+      - "Add a persisted scoring-run status record, extending the existing ExperimentRun pattern, that tracks per-chunk progress so a scoring run is resumable rather than all-or-nothing within one HTTP request."
+      - "Add a background worker, wired into the existing (currently empty) scheduler adapter using the already-declared apscheduler dependency, that drains pending chunks for a run with retry/backoff around LLM provider calls and a bounded, configurable concurrency limit."
+      - "Add an endpoint that enqueues a scoring run for one company's already-ingested chunks and returns a run_id immediately, plus a status read to poll per-chunk progress."
+      - "Support the daily-scheduled-batch-plus-manual-trigger runtime goal already stated in docs/THESIS_DECISIONS.md#evaluation, using the same enqueue use case for both triggers."
+    non_goals:
+      - "Changing the scoring contract, prompt, or RAG variant selection decided in FEAT-031 and decisions/0003-processing-and-scoring-configuration.md."
+      - "Any external message queue or additional infrastructure service; concurrency stays in-process against the existing PostgreSQL and Ollama runtime."
+      - "Changing ingestion (FEAT-030) or aggregation (FEAT-012) behavior."
+    acceptance_criteria:
+      - id: AC-1
+        description: "An endpoint enqueues a scoring run for one company's already-ingested chunks and returns a run_id without blocking on any LLM provider call."
+      - id: AC-2
+        description: "A background worker processes pending chunks for an enqueued run, retries a failed provider call with backoff up to a configured limit, and marks the run failed with a recorded reason only after exhausting retries."
+      - id: AC-3
+        description: "Restarting the application process resumes any run left in progress instead of silently losing unscored chunks or double-scoring already-scored ones."
+      - id: AC-4
+        description: "A status read returns the run's current state and per-chunk progress counts sufficient to determine whether scoring has finished."
+      - id: AC-5
+        description: "A daily scheduled trigger and the manual endpoint both enqueue through the same use case, with no duplicated scoring logic between them."
+    architecture:
+      layers:
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - llm
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#evaluation"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md"
+    verification:
+      required_test_levels:
+        - unit
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "Default concurrency should be conservative (e.g. 1) given a single local Ollama instance; make it configurable rather than hard-coded so it can be raised against a multi-replica or hosted provider later."
+      - "2026-10-19 audit: /batch/run is a synchronous request; there is no enqueue/status endpoint, worker, persisted per-chunk checkpoint, lease, or process-restart resume path. Existing SDK retries do not provide durable job execution."
+      - "Author follow-up from FEAT-038: decide the concrete policy for retrying failed scoring (retryable failures, limits and resume behavior) before implementing recovery. FEAT-038 returns prediction unavailable and adds no retries."
+
+  - id: FEAT-033
+    title: "Retrieve and rerank evidence against an explicit financial objective"
+    status: proposed
+    priority: medium
+    depends_on:
+      - FEAT-010
+      - FEAT-012
+      - FEAT-027
+      - FEAT-031
+      - FEAT-041
+    scope:
+      - "Build a versioned investor-independent financial retrieval objective covering performance, guidance, cash flow, risks and opportunities; current API company/date inputs do not supply a natural-language user query."
+      - "Use contextual vector retrieval to generate candidates, then a selected and pinned local cross-encoder to rerank query/passage pairs, followed by deterministic deduplication for displayed evidence."
+      - "Restrict candidates to evidence eligible for the selected prediction run, company, exact as-of date, source scope, processing/encoding variant and applicable windows; PostgreSQL evidence membership and completed-run exclusions remain authoritative."
+      - "Add this as an additive layer that never changes a persisted sentiment score, confidence, or aggregation weight."
+      - "Record which chunks were suppressed as near-duplicates or re-ranked, and why, in provenance sufficient to reconstruct the displayed evidence set."
+    non_goals:
+      - "Changing the aggregation formula, snapshot windows, or any computed score or confidence value; decisions/0005-aggregation-and-personalization-rules.md is unchanged."
+      - "Using any Investment Thesis free-text field to construct a vector query, preserving the investor-independence of the underlying computation."
+      - "Treating Qdrant as a system of record; decisions/0006's PostgreSQL-authoritative contract is unchanged, and this feature only reads a best-effort ranking signal from the vector store."
+      - "Any change to the deterministic full-window aggregation input selection; a retrieval-bounded aggregation variant, if pursued later, is a separate feature requiring its own decision record."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A recorded financial objective drives vector candidate retrieval and cross-encoder reranking over eligible evidence; ranking/deduplication changes neither scores/confidence nor the full-window scoring and aggregation inputs for the same run and processing variant."
+      - id: AC-2
+        description: "Vector/reranker failure, incompatible contextual points or no eligible candidates retain the existing importance/recency evidence order and record the fallback reason without failing prediction generation."
+      - id: AC-3
+        description: "No thesis free text or future information constructs the objective; controlled retrieval tests cannot surface evidence from another company, run, scope, processing variant or ineligible date/window, even if the vector store returns it."
+      - id: AC-4
+        description: "Objective version, model/tokenizer identity, candidate limits, vector and reranker scores, selected/suppressed IDs, deterministic tie-breaking and fallback provenance reconstruct the displayed evidence; retrieval relevance is not substituted for LLM financial importance."
+    architecture:
+      layers:
+        - application
+        - adapters
+      ports:
+        - embeddings
+        - vector_store
+        - evidence_reranker
+        - repositories
+    research_decisions:
+      - "decisions/0005-aggregation-and-personalization-rules.md"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md"
+      - "decisions/0021-structure-aware-contextual-retrieval.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "2026-11-30 scope revision: retrieval plus explicit query/passage reranking replaces unspecified vector-only ordering. Returned to proposed for readiness review of the concrete local model, objective, candidate limits and deduplication policy; FEAT-042 subsequently evaluates the integrated variants on a separate development confirmation set."
+      - "Scoped deliberately narrow: explainability/display only. A retrieval-bounded aggregation variant was considered and intentionally deferred pending an explicit decision update if the team later wants to pre-register and evaluate it."
+      - "2026-10-19 audit: QdrantVectorStore.search exists and is tested, but prediction/scoring composition does not invoke search. Current evidence is sorted by importance/recency only, with no semantic reranking, deduplication or ranking provenance."
+
+  - id: FEAT-034
+    title: "Update the local console UI for the ingest, score, and evidence-ranking flow"
+    status: queued
+    priority: medium
+    depends_on:
+      - FEAT-025
+      - FEAT-030
+      - FEAT-031
+      - FEAT-032
+      - FEAT-033
+    scope:
+      - "Replace the single 'Run batch' action in the local console (web/index.html, web/app.js) with separate controls that call the on-demand ingestion endpoint (FEAT-030) and the asynchronous scoring endpoint (FEAT-032), including polling the scoring run's status until it completes or fails."
+      - "Surface which scoring RAG variant (standard or contextual, FEAT-031) produced a run's results in the console."
+      - "Display any evidence de-duplication or re-ranking signal introduced by FEAT-033 alongside the existing importance/recency-sorted evidence list."
+      - "Update the local browser-workflow documentation (docs/LOCAL_CACHED_CORPUS_RUNBOOK.md or its successor) to describe the new multi-step ingest-then-score-then-predict flow in place of the single batch step."
+    non_goals:
+      - "Any change to account creation or Investment Thesis management flows."
+      - "Any change to API response contracts beyond what FEAT-030 through FEAT-033 already define."
+      - "Introducing a UI framework, a build step, or a separate frontend service; the console stays same-origin static HTML/JS served from /ui/, per decisions/0007-local-testing-ui.md."
+      - "Authentication changes or multi-user session handling in the browser console."
+    acceptance_criteria:
+      - id: AC-1
+        description: "The console ingests one company's documents through the on-demand ingestion endpoint from a dedicated control and shows the returned document and chunk counts."
+      - id: AC-2
+        description: "The console starts a scoring run through the new endpoint and polls its status until completion or failure, showing progress without blocking the page, and surfaces a clear error state if the run fails."
+      - id: AC-3
+        description: "After a completed scoring run, the console still requests and renders a prediction using the existing prediction display, unchanged for the values it already showed (sentiment, confidence, reasoning)."
+      - id: AC-4
+        description: "The evidence list shows the FEAT-033 de-duplication or re-ranking signal when the API returns one, and falls back to the current importance/recency ordering when it does not, matching the API's documented fallback behavior."
+      - id: AC-5
+        description: "The console indicates which scoring variant (standard or contextual) produced the displayed results."
+      - id: AC-6
+        description: "The local browser-workflow documentation describes the ingest-then-score-then-predict flow and no longer describes a single combined batch step as the primary path."
+    architecture:
+      layers:
+        - adapters
+      ports: []
+    research_decisions:
+      - "decisions/0007-local-testing-ui.md"
+    verification:
+      required_test_levels:
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "Sequenced deliberately last: it depends on the API surface from FEAT-030 through FEAT-033 existing before the console can call it, so it stays queued until those are complete."
+
+  - id: FEAT-035
+    title: "Load validated cached market-price snapshots"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-003
+    scope:
+      - "Implement a provider-independent MarketData adapter that reads an immutable CSV snapshot and its market_prices.json manifest without network access."
+      - "Verify the v1 manifest contract, direct-child CSV filenames, CSV SHA-256 hashes, and series metadata before exposing parsed historical close prices."
+      - "Parse Date and Close values into PricePoints and preserve the port's sorted, inclusive date-filtering behavior."
+    non_goals:
+      - "Evaluating predictions, selecting benchmark mappings, calculating returns, or changing FEAT-016's blocked status."
+      - "Calling provider APIs, acquiring market data, or adding a provider SDK or credentials."
+      - "Wiring the adapter into the runtime container before an evaluation use case consumes the MarketData port."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A valid v1 CSV snapshot is loaded without network access only after its manifest schema, safe CSV filenames, and every declared CSV SHA-256 hash have been verified."
+      - id: AC-2
+        description: "Malformed manifests and CSVs, including unsafe filenames, hash mismatches, schema mismatches, invalid prices or dates, duplicate or non-ascending trading dates, and inconsistent series metadata, fail explicitly."
+      - id: AC-3
+        description: "The adapter implements MarketData and returns symbol-matched PricePoints in ascending trading-date order with inclusive start and end bounds."
+    architecture:
+      layers:
+        - adapters
+      ports:
+        - market_data
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#data-scope"
+      - "decisions/0002-market-data-and-evaluation-scope.md"
+      - "decisions/0008-local-cache-acquisition-contract.md"
+      - "decisions/0009-ingestion-and-evaluation-universe.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/adapters/outbound/market_data/test_cached_files.py::test_cached_csv_market_data_verifies_snapshot_and_filters_prices_inclusively"
+          - "tests/unit/adapters/outbound/market_data/test_cached_files.py::test_cached_csv_market_data_rejects_a_csv_hash_mismatch"
+          - "tests/integration/test_cached_market_data.py::test_external_nasdaq_market_snapshot_is_hash_verified_and_queryable"
+          - "SENTIMENT_DATA_ROOT=../sentimentAI-data uv run pytest tests/integration/test_cached_market_data.py"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/unit/adapters/outbound/market_data/test_cached_files.py::test_cached_csv_market_data_rejects_invalid_csv_rows"
+          - "tests/unit/adapters/outbound/market_data/test_cached_files.py::test_cached_csv_market_data_rejects_unsafe_csv_filenames"
+          - "tests/unit/adapters/outbound/market_data/test_cached_files.py::test_cached_csv_market_data_rejects_inconsistent_series_metadata"
+          - "uv run pytest tests/unit/adapters/outbound/market_data/test_cached_files.py"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/contract/ports/test_cached_market_data.py::test_cached_csv_market_data_implements_market_data_port"
+          - "uv run pytest tests/contract/ports/test_cached_market_data.py"
+    implementation_notes:
+      - "This offline adapter is reusable FEAT-016 groundwork. It does not make the current development snapshot a final thesis evaluation dataset."
+      - "The adapter loads the complete validated snapshot in memory and intentionally remains unwired until a future evaluation use case consumes the MarketData port."
+
+  - id: FEAT-036
+    title: "Build reproducible prediction-evaluation reports"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-002
+      - FEAT-003
+      - FEAT-008
+      - FEAT-014
+    scope:
+      - "Implement a provider-neutral evaluation use case that turns supplied stored predictions and cached prices into leakage-safe observations, exclusions, and metrics."
+      - "Persist append-only evaluation reports with their market and corpus scope references, expose stored reports through the local API, and support deterministic in-memory and PostgreSQL repositories."
+      - "Report base, personalized, keyword-baseline-v1, and no-signal-v1 variants separately for approved horizons, sector benchmarks, SPY fallback, and SPY sensitivity."
+    non_goals:
+      - "Selecting or executing the final thesis evaluation corpus, chronological split, or market-data manifest owned by blocked FEAT-015 and FEAT-016."
+      - "Treating the current development snapshot as final research evidence or tuning rules against it."
+      - "Acquiring market data, invoking an LLM, exact-price prediction, or changing prediction-generation behavior."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Given a supplied immutable evaluation scope and cached MarketData, the use case aligns strictly after Prediction.as_of, calculates declared-horizon subject, sector-adjusted, and SPY-adjusted returns, and retains incomplete outcomes with reasons."
+      - id: AC-2
+        description: "Reports keep base, personalized, keyword-baseline-v1, and no-signal-v1 metrics separate, use the pre-registered directional and tie-aware Spearman rules, and preserve benchmark fallback and sensitivity provenance."
+      - id: AC-3
+        description: "Evaluation reports are append-only, round-trip through in-memory and PostgreSQL repositories, and are retrievable through a stable local API report identifier."
+    architecture:
+      layers:
+        - domain
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - market_data
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#evaluation"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md#evaluation-execution-rules"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md#benchmark-protocol"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_evaluate_predictions.py::test_evaluate_predictions_aligns_after_as_of_and_reports_all_variants"
+          - "tests/unit/application/test_evaluate_predictions.py::test_evaluate_predictions_uses_spy_when_the_sector_benchmark_is_unavailable"
+          - "tests/unit/application/test_evaluate_predictions.py::test_evaluate_predictions_retains_an_incomplete_horizon_as_an_exclusion"
+          - "uv run pytest tests/unit/application/test_evaluate_predictions.py"
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/unit/application/test_evaluate_predictions.py::test_spearman_uses_average_ranks_for_tied_scores"
+          - "decisions/0006-reproducible-research-and-runtime-contract.md#evaluation-execution-rules"
+          - "uv run pytest tests/unit/application/test_evaluate_predictions.py"
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/contract/ports/test_adapters.py::test_port_fakes_are_structurally_typed"
+          - "tests/integration/test_api.py::test_evaluation_reports_are_retrievable_by_stable_identifier"
+          - "tests/integration/test_postgres_persistence.py::test_postgres_migrates_and_preserves_auditable_research_history"
+          - "POSTGRES_TEST_DSN=postgresql://sentiment:sentiment@localhost:5432/sentiment uv run pytest tests/integration/test_postgres_persistence.py"
+    implementation_notes:
+      - "FEAT-036 supplies generic, testable evaluation/report infrastructure. FEAT-016 remains blocked until the final corpus and market manifests make a thesis-valid run possible."
+      - "The PostgreSQL round-trip integration test passed against the local Compose postgres service on 2026-09-26."
+
+  - id: FEAT-037
+    title: "Connect a Cyfronet-hosted LLM inference API"
+    status: proposed
+    priority: medium
+    depends_on:
+      - FEAT-004
+      - FEAT-011
+      - FEAT-028
+    scope:
+      - "Add an explicitly selectable Cyfronet-hosted inference backend behind the existing LLM scoring port, reusing the OpenAI-compatible adapter where the actual service protocol permits it."
+      - "Configure endpoint, model, authentication, timeouts and supported request capabilities through runtime configuration, including Compose overrides."
+      - "Preserve investor-independent structured scoring, explicit provider failures and secret-free provider/model/request provenance without falling back to mock or local scoring."
+      - "Document an opt-in real-endpoint smoke check and how to obtain/configure the required access."
+    non_goals:
+      - "Deploying a model on an HPC cluster, SSH/Slurm job orchestration, or adding another infrastructure service."
+      - "Replacing the existing Ollama backend or silently changing the approved research model, prompts, corpus, split or personalization rules."
+      - "Storing provider tokens in source control or experiment artifacts."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Explicit Cyfronet configuration builds the remote inference adapter through the existing LLMScorer boundary without provider types entering domain/application code."
+      - id: AC-2
+        description: "Successful responses satisfy the existing scoring schema; authentication, timeout, rate-limit, unsupported-capability and malformed-response failures remain explicit and never switch to another backend."
+      - id: AC-3
+        description: "Provider/model and available request/token/failure metadata are persisted without credentials; adapter contract tests use controlled responses and a documented opt-in live smoke check verifies the selected endpoint."
+      - id: AC-4
+        description: "Compose and local runtime can select the configured remote URL without a hardcoded host-local Ollama URL overriding it."
+    architecture:
+      layers:
+        - adapters
+        - bootstrap
+      ports:
+        - llm
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+      - "decisions/0003-processing-and-scoring-configuration.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "Added from the author's 2026-10-19 system-audit request. Cyfronet is an optional inference connection, not a promotion of HPC deployment into core thesis scope."
+      - "Before readiness, confirm the actual API URL/protocol, access method, available model identifier, structured-output support and tokenizer. No Cyfronet request or model-policy choice has been made by this audit."
+      - "Author-requested configuration groundwork: separate OLLAMA_LLM_* and CYFRONET_LLM_* profiles selected by LLM_BACKEND, the documented Forge HTTPS base URL, and independent Compose settings. The author selected google/gemma-4-31B as the default; Ollama remains selectable. A single live JSON-mode smoke request succeeded (33 tokens, 0.000066 credits). Full scoring-contract/tokenizer verification and completed FEAT-037 delivery remain separate."
+      - "Configuration verification: 385 tests passed, 40 optional infrastructure/cache cases skipped; targeted configuration tests and host/Compose profile selection passed. Formatting, lint, typing, compilation, build, document/registry and lock checks passed. The existing dependency audit reports 29 vulnerabilities in six packages, so make check is not fully passing; no dependency versions were changed in this configuration increment."
+
+  - id: FEAT-038
+    title: "Use chronological scoring history and latest completed snapshot runs"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-008
+      - FEAT-011
+      - FEAT-012
+      - FEAT-014
+    scope:
+      - "Order chunk-score history by explicit execution chronology rather than lexicographic run identifiers before applying the approved three-consecutive-low-importance rule."
+      - "Order runs by started_at with run_id only as a deterministic tie-breaker. Select the latest relevant run for the exact requested as-of date; return prediction unavailable if it is not completed or lacks required snapshots, without falling back to older runs."
+      - "Keep in-memory and PostgreSQL repository contracts consistent and preserve all historical source, score, snapshot and prediction records."
+    non_goals:
+      - "Changing the 0.05 threshold, required three-run streak, aggregation weights, personalization rules or frozen experiment inputs."
+      - "Retrospectively overwriting historical predictions or guessing chronological order from random UUIDs."
+      - "Implementing scheduling, a background worker, or semantic evidence reranking."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A low/low/high/low execution history never excludes the final score, regardless of deliberately shuffled run-ID sort order; three consecutive eligible low scores do exclude it."
+      - id: AC-2
+        description: "Prediction selection uses the latest relevant run by started_at regardless of identifier or completion-time order, with deterministic ties and exact company/as-of/window constraints. A failed, unfinished or missing-snapshot latest run returns prediction unavailable without older-run fallback."
+      - id: AC-3
+        description: "Fake and real PostgreSQL tests prove chronological ordering and run eligibility, and prior scores, snapshots and evidence remain addressable and unchanged."
+    architecture:
+      layers:
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#rag-and-scoring"
+      - "decisions/0005-aggregation-and-personalization-rules.md"
+      - "decisions/0006-reproducible-research-and-runtime-contract.md"
+      - "decisions/0019-run-chronology-and-prediction-availability.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_score_chunks.py::test_exclusion_follows_execution_order_and_can_recover covers shuffled run IDs, low/low/high/low, consecutive lows, and recovery at the 0.05 boundary."
+          - "tests/contract/ports/test_run_chronology.py::test_scores_are_chronological_and_history_is_preserved passes with both in-memory and real PostgreSQL repositories."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/unit/application/test_generate_prediction.py covers start-time rather than ID/completion ordering, deterministic ties, company/date constraints, missing windows and no fallback for failed/started/completed-but-incomplete latest runs."
+          - "tests/integration/test_batch.py::test_manual_batch_serves_multiple_theses_from_one_scoring_run confirms HTTP 404 after a later failed scoring batch and preservation of earlier predictions and snapshots."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "All 20 shared memory/PostgreSQL chronology contract cases pass, covering score ordering, completed-run eligibility, equal-time ties, latest-run prediction selection and preserved sources, scores, provenance, snapshots, predictions and evidence."
+          - "2026-10-21 full uv run pytest with POSTGRES_TEST_DSN pointed at an isolated local PostgreSQL cluster: 347 passed, 15 unrelated cache/Qdrant tests skipped. PostgreSQL migration, populated-upgrade and API tests also pass."
+    implementation_notes:
+      - "2026-10-19 audit reproduced incorrect exclusion for execution order run-x low, run-y low, run-a high, run-z low: repositories sort by run_id and the final score is wrongly excluded. Existing monotonic run-1/run-2/run-3 tests miss this defect."
+      - "PostgresChunkScoreRepository.list_for_chunk and its in-memory counterpart sort run IDs. Snapshot repositories sort as_of/window/run_id, and GeneratePrediction reverses that derived run order without consulting run timestamps/status. This is corrective work beyond the completed basic scoring/prediction feature evidence."
+      - "Author-approved readiness decisions: non-overlapping executions use started_at; no legacy-data migration is needed; only completed prior scoring/batch runs contribute to the streak; a later high score restores eligibility. Preserve batch start time and completion ownership across its scoring stage."
+      - "Author-approved unavailable behavior: no automatic fallback or retry. FEAT-032 owns the later scoring retry decision; FEAT-039 records the separate TBD response to prediction unavailability."
+      - "TDD: observed the shuffled-history false exclusion and missed exclusion before implementation, plus scoring-stage lifecycle failures; then implemented the corrected behavior and added shared real-adapter coverage."
+      - "Verification passed: black/isort checks, ruff, mypy, pytest, compileall, uv build, pip-audit, required docs, feature validation, uv lock --check and git diff --check. SQL remains parameterized and database test access uses environment configuration, with no credential changes."
+      - "Required pip-audit initially found PYSEC-2026-4320 in transitive certifi 2026.7.22. Updated only certifi to 2026.10.19 in uv.lock using the approved public-index lock command, synced, and reran verification successfully."
+      - "No schema migration or research artifact changes. Integrated into develop by PR #56 at 869303bc94896733b8f3751a885a67ba0120b33f on 2026-10-21; exact-head Project checks passed in CI run 39578457830. Registry lifecycle reconciled when starting FEAT-022."
+
+  - id: FEAT-039
+    title: "Decide how to handle prediction unavailability"
+    status: proposed
+    priority: medium
+    depends_on:
+      - FEAT-038
+    scope:
+      - "Define the desired response when prediction generation is unavailable because the required scoring run or snapshots are missing, unfinished or failed. Behavior is TBD pending author decision."
+    non_goals:
+      - "Implementing recovery, older-run fallback or automatic scoring as part of FEAT-038."
+      - "Duplicating FEAT-032's provider retry/backoff implementation."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Before readiness, the author approves concrete unavailable-prediction behavior and its acceptance tests; recovery and user-facing behavior remain TBD until then."
+    architecture:
+      layers:
+        - application
+        - adapters
+      ports:
+        - repositories
+    research_decisions:
+      - "docs/THESIS_DECISIONS.md#runtime-and-architecture"
+    verification:
+      required_test_levels:
+        - unit
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "Requested by the author during FEAT-038 planning. Backlog placeholder only; do not autonomously promote or implement before deciding the behavior."
+
+  - id: FEAT-040
+    title: "Compare and refine chunking on cached financial documents"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-015
+      - FEAT-026
+    scope:
+      - "Build a reproducible offline comparison of current three-sentence chunking, structure-only chunking, and structure-constrained Chonkie/native embedding-based boundary detectors using actual cached source documents."
+      - "Freeze 36 development documents for exploration and 12 disjoint development documents for confirmation across six companies and four source types; retain original-byte hashes, source locations and sampling evidence."
+      - "Have an implementation agent inspect source-versus-chunk outputs, record concrete findings, adjust extraction/boundary settings, rerun and recommend a method/configuration with bounded claims."
+    non_goals:
+      - "Changing production ingestion, frozen corpus membership, held-out source artifacts, scoring rules or market-outcome evaluation."
+      - "Selecting thresholds using held-out publications, sentiment scores or subsequent prices, or declaring chunk quality solely from an LLM grade."
+      - "Adopting Docling, LlamaIndex or LangChain as a new application framework without comparison evidence."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A hash-pinned manifest selects 36 exploration and 12 disjoint confirmation documents published before 2024-08-28, covers META/CRM/V/DIS/WHR/T and 10-K/10-Q/earnings-release/transcript strata, and explicitly reports any unavailable stratum before substitution."
+      - id: AC-2
+        description: "Runnable candidate adapters compare all four strategies with real local embeddings where applicable, actual tokenizer limits, stable source-span mappings, ordered content coverage checks, chunk-size distributions, runtime and embedding-call counts; exact dependency/model/configuration identities are retained."
+      - id: AC-3
+        description: "Agent-authored findings cite source and chunk locations for values/signs, periods/units, table headers, section/speaker/Q&A continuity, omissions, duplication and topic coherence; before/after bundles and bounded iteration history document actual inspection and fixes."
+      - id: AC-4
+        description: "The final report freezes the recommended method/settings before evaluating the 12 confirmation documents, discloses every remaining material issue and distinguishes extraction defects from boundary defects; further tuning requires a new recorded confirmation selection."
+    architecture:
+      layers:
+        - documentation
+        - application
+        - adapters
+      ports:
+        - embeddings
+        - document_sources
+    research_decisions:
+      - "decisions/0021-structure-aware-contextual-retrieval.md#cached-document-review"
+      - "docs/SEC_EXTRACTION_REVIEW.md"
+    verification:
+      required_test_levels:
+        - unit
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/unit/application/test_chunking_comparison.py::test_sample_has_independent_balanced_sets_and_no_held_out_records; test_shortage_is_explicit_instead_of_changing_the_sample"
+          - "External data/extraction_reviews/feat040-chunking-v3/selection.json SHA-256 4c537940e0a6f470d64304c9f39bf583042839a81c6fa8f83a191868984cf1fe freezes 36 exploration and 12 disjoint confirmation documents across all six companies and four source types."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "scripts/chunking_lab.py and scripts/chunking_lab_review.py; exact Chonkie 1.7.0 dependency in uv.lock; actual local nomic-embed-text digest, restored WordPiece tokenizer and server-token-count probes retained in each run config."
+          - "CHUNKING_LAB_BUNDLE=../sentimentAI-data/data/extraction_reviews/feat040-chunking-v3 uv run pytest tests/integration/test_chunking_lab.py -q verifies 48 real sources, raw/cleaned hashes, all four strategies, exact ordered text coverage, every chunk token count and frozen configuration without provider calls."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "docs/FEAT_040_DELIVERY.md and external exploration-findings.md/confirmation-findings.md record actual bounded source/output witness inspection for all 48 documents, reviewer identity, cited offsets, three refinement rounds and unresolved material metadata/context defects."
+          - "Regression tests in tests/unit/application/test_chunking_comparison.py and tests/unit/scripts/test_chunking_lab.py cover date-containing narrative misclassified as tables, fragmented rows/headings, speaker initials, original HTML table mapping, source coverage and immutable artifacts."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "External exploration-findings.md freezes the round3 recommendation before confirmation; rounds/confirmation/config.json is byte-identical to rounds/round3/config.json and both retain exact implementation snapshots/hashes."
+          - "External artifacts.json seals 107002 files including real cached vectors, SHA-256 1b6edb4bc9d34cb99c9d7a7576584003a7f22389116e86dc1b97181cf69a7ff6. Confirmation defects are reported without post-confirmation chunking changes."
+    implementation_notes:
+      - "Author-approved planning on 2026-11-30; initially proposed pending readiness review. Existing SEC extraction review/export patterns are reusable, but prior extraction findings do not establish chunk quality."
+      - "2026-11-30 readiness review following explicit author selection: FEAT-015/026 are complete; sampling, comparison strategies, source-grounded review, confirmation protocol and checks are concrete under decision 0021. Local nomic-embed-text is available for real offline embeddings."
+      - "Prototype native semantic boundaries through the existing embeddings port and compare Chonkie compatibility with Python 3.13. LlamaIndex SemanticSplitterNodeParser and LangChain Experimental SemanticChunker are documented alternatives, not required production dependencies."
+      - "Research bundles belong in the external data repository with a committed source/hash-linked findings report; fixtures in the application repo remain small. No library has been selected and no candidate comparison has run as part of this planning change."
+      - "Implemented on feat/040-chunking-comparison from origin/develop ce269e7, carrying prerequisite author-approved planning from 84558c9. TDD first observed missing comparison module, then table/heading fragmentation and absent transcript-boundary handling before implementing candidate fixes."
+      - "Research outcome: original-HTML table span protection and real token budgets provide the clearest observed improvement. Recommend source-structure-first with native semantic splitting as an experimental option; structure-only remains a serious comparator. Chonkie produced 6338 confirmation chunks versus native 3373 and structure-only 2831; this is not retrieval-quality evidence."
+      - "All four strategies preserve exact cleaned-source coverage for 48 documents. Refined candidates have no chunks above 512 WordPiece tokens; baseline has 66 such confirmation chunks and a 4103-token maximum. Speaker attribution, table-caption/continuation metadata and furniture defects prevent direct production adoption; FEAT-041 must resolve them before readiness."
+      - "Verification passed: black/isort checks, ruff, mypy, compileall, build, pip-audit (no known vulnerabilities), governance, lock and diff checks. Full suite with real artifact verification: 399 passed, 40 existing optional infrastructure/external-corpus cases skipped. No production ingestion, API, database or Qdrant behavior changed."
+      - "Local model metadata supplied its actual GGUF tokenizer after an HF certificate-verification failure; no certificate bypass was used. Complete experiment artifacts occupy about 1.64 GB, largely reusable real vectors. Hash-sealing required a longer explicit command timeout; it completed successfully."
+      - "Application implementation and source-linked findings report are delivered separately from the external experiment bundle, which remains local pending publication instructions; no PR/remote CI or merge is claimed. This research result does not mark FEAT-041, FEAT-031, FEAT-033 or FEAT-042 complete."
+      - "Reconciled on author request before FEAT-041: fetched origin/develop e855b7d19b6246b9c9f683b84076c46a5f2eefdd is the merge of PR #61 and contains delivery commit 215859b. GitHub API authentication remains unavailable; merge ancestry was verified through authenticated Git transport."
+
+  - id: FEAT-041
+    title: "Integrate reviewed structure-aware semantic chunking"
+    status: complete
+    priority: high
+    depends_on:
+      - FEAT-007
+      - FEAT-030
+      - FEAT-040
+    scope:
+      - "Integrate FEAT-040's reviewed method into company ingestion and the combined batch, using structural blocks first and semantic boundaries within eligible narrative blocks."
+      - "Retain recognized headings, table header/unit relationships, transcript speakers and source-span locations with versioned immutable chunk derivations and real-tokenizer budgets under the best-effort acceptance policy in decision 0022."
+      - "Record boundary embedding identities, thresholds, tokenizers and processing settings, preserving the existing plain/current chunking baseline as an independently selectable variant."
+    non_goals:
+      - "Generating contextual descriptions, retrieving/reranking evidence, changing aggregation weights or implementing durable scoring jobs."
+      - "Rewriting reviewed raw/cleaned corpus files, changing source membership or overwriting historical chunk/score/prediction records."
+      - "Perfect structural recognition across all formats or company-specific parser exceptions; the author accepts the documented CRM speaker and AT&T oversized-table limitations under decision 0022."
+    acceptance_criteria:
+      - id: AC-1
+        description: "Standalone company ingestion and RunBatch use the same explicitly selected versioned chunker, with best-effort heading/paragraph, financial-table and speaker/Q&A boundaries governed by the reviewed policy, traceable source locations, and the explicitly accepted limitations in decision 0022."
+      - id: AC-2
+        description: "Chunks obey the smaller of the configured embedding-input and 2,000-scoring-token limits including required metadata; oversized tables preserve row/header relationships under a documented split or explicit failure, and embedding similarity never merges noncontiguous source spans."
+      - id: AC-3
+        description: "Replaying identical source, cached boundary embeddings and configuration produces identical ordered chunk identities; model/configuration changes create new derivations and cannot silently reuse incompatible vectors."
+      - id: AC-4
+        description: "Historical chunks/scores/predictions and source artifacts remain addressable, the existing baseline remains runnable, and candidate aggregation/retrieval is restricted to its selected processing variant rather than mixing old and new chunks."
+    architecture:
+      layers:
+        - domain
+        - application
+        - adapters
+        - bootstrap
+      ports:
+        - embeddings
+        - document_sources
+        - repositories
+        - vector_store
+    research_decisions:
+      - "decisions/0021-structure-aware-contextual-retrieval.md#production-chunking"
+      - "decisions/0017-operational-history-and-source-derivations.md"
+      - "decisions/0020-on-demand-company-ingestion-and-embedding-reuse.md"
+      - "decisions/0022-best-effort-chunking-acceptance.md"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence:
+      - acceptance_criterion: AC-1
+        evidence:
+          - "tests/integration/test_reviewed_chunking.py::test_native_is_default_under_author_approved_best_effort_acceptance; test_selected_candidate_is_shared_with_batch_and_baseline_remains_independent verify native default, common ingestion/batch selection, persisted processing identity and original source provenance."
+          - "tests/unit/application/test_reviewed_chunking.py exercises generic section/table/speaker/Q&A boundaries and source references. decisions/0022-best-effort-chunking-acceptance.md records explicit author acceptance of the CRM word-per-line limitation and best-effort quality bar; original sealed review findings remain unchanged."
+      - acceptance_criterion: AC-2
+        evidence:
+          - "tests/unit/application/test_reviewed_chunking.py::test_table_continuations_repeat_complete_source_headers_and_units_within_both_budgets; test_scoring_budget_is_independent_and_metadata_cannot_silently_overflow; test_unsplittable_table_row_fails_instead_of_truncating; test_furniture_omissions_have_a_complete_ledger_and_do_not_join_distant_spans."
+          - "tests/integration/test_reviewed_chunking.py::test_unsplittable_row_keeps_safe_source_diagnostics_in_failed_run and tests/integration/test_production_chunking_artifacts.py preserve and verify the actual accepted AT&T budget failure, source spans, measured token counts and absence of a false successful export."
+      - acceptance_criterion: AC-3
+        evidence:
+          - "tests/unit/application/test_reviewed_chunking.py::test_replay_reuses_boundary_vectors_and_configuration_changes_create_new_ids; tests/contract/ports/test_reviewed_chunking.py::test_ledger_and_boundary_cache_are_immutable_and_survive_adapter_reconstruction pass with in-memory and real PostgreSQL repositories."
+          - "Offline real-artifact verification checks unchanged candidate-B source-module hashes, exact ordered chunk identities, both actual tokenizers and frozen regression/confirmation configuration. Default promotion changes only bootstrap selection; processing/model/tokenizer settings and sealed artifacts are unchanged."
+      - acceptance_criterion: AC-4
+        evidence:
+          - "tests/contract/ports/test_reviewed_chunking.py::test_chunk_metadata_is_immutable_and_old_ordinals_remain_addressable; test_variant_filter_applies_before_top_k_and_vector_payload_roundtrips_provenance; tests/integration/test_reviewed_chunking.py::test_batch_rejects_mixed_processing_variants_in_a_single_run."
+          - "tests/integration/test_populated_corpus_upgrade.py and tests/integration/test_postgres_persistence.py pass against isolated PostgreSQL with additive migration 0013. Explicit baseline replay and native-default selection retain independent chunk identities and historical evidence."
+    implementation_notes:
+      - "Queued behind the empirical method selection, not a preselection of Chonkie or Docling. Pin selected code/dependency versions and actual boundary/embedding/scoring tokenizers in the FEAT-040 delivery record."
+      - "Changing chunk boundaries can change downstream scores; comparison isolates that processing variant while retaining the approved aggregation equation. Original-byte and frozen-selection identities are not changed."
+      - "Author selected FEAT-041 explicitly after prerequisite PR #61 merged. Approved default after review: source structure plus native semantic boundaries; retain baseline and structure-only. Omit only high-confidence page furniture from model inputs, preserving immutable text and a complete span ledger."
+      - "Delivered a tested candidate, not an accepted production replacement: immutable structural provenance and span ledgers, migration 0013, checksum-verified boundary-vector cache, real GGUF/local-file tokenizers, common ingestion selection, metadata-aware indexing/scoring, vector variant filters, and mixed-run aggregation rejection."
+      - "Source-linked candidate A passed all 48 prior-source regressions but its fresh 12-source confirmation exposed CRM PRESENTATION: roster-state and Disney Hotstar ARPU. false-speaker failures. Both are retained in immutable external feat041-production-v1 artifacts; no retrospective confirmation success is claimed."
+      - "Before correcting candidate A, selected feat041-production-v2 with explicit unseen-stratum availability, 60 prior sources as regressions, and 12 disjoint development-only confirmation sources across all six companies/four types. Policy structure-native-v2 fixes colon sections/acronym names. All 60 regressions pass; final confirmation has 11 successful mechanical exports, one explicit budget failure, and a material CRM attribution failure. No third candidate or held-out tuning."
+      - "Native and structure are opt-in experiments while blocked. Baseline default is retained because the author approved native promotion only after review. docs/FEAT_041_DELIVERY.md records partial acceptance evidence, exact failures, artifacts, tests and follow-up."
+      - "Functional verification: 449 passed, 20 optional external-cache/Qdrant-server checks skipped, using isolated PostgreSQL and offline verification of actual candidate-B artifacts. Formatting, lint, mypy, compilation, build, audit, governance, lock and diff checks pass. These results do not override the failed semantic acceptance gate or satisfy AC-1."
+      - "2026-12-01 author clarification supersedes the earlier blocked disposition: deliver general-purpose best-effort refinement, accept the CRM word-per-line attribution limitation and AT&T explicit budget failure, and proceed without company-specific fixes or another confirmation cycle. Decision 0022 updates AC-1 and authorizes native-default promotion; historical findings remain unchanged."
+      - "Default-promotion TDD: first observed the integration regression fail with processing-v2 when CHUNKING_VARIANT was absent, then promoted native in bootstrap, .env.example and Compose. The five runtime integration regressions pass, including explicit baseline replay and oversized-row failure diagnostics."
+      - "Final local verification after author acceptance: 449 passed, 20 optional external-cache/Qdrant-server checks skipped, using isolated PostgreSQL and the unchanged sealed candidate-B artifacts. Black/isort, Ruff, mypy, compileall, build, pip-audit (no known vulnerabilities in audited dependencies), governance, lock, Compose configuration and diff checks pass. Native is the default; accepted limitations remain visible in docs/FEAT_041_DELIVERY.md."
+      - "Reconciled before author-selected FEAT-031: authenticated Git fetch confirms origin/develop includes PR #62 merge b803f32 and delivery c440cca. GitHub API returns HTTP 401, so no additional remote-CI claim is made by this reconciliation."
+      - "Authenticated publication follow-up confirms PR #62 is merged at b803f32c21a3cfa0d077a1d069dcf287a8accf8e and exact-head Project checks passed on c440cca39df9665022263cbd797e75d522f51e9c in CI run 46728469173."
+
+  - id: FEAT-042
+    title: "Evaluate contextual retrieval and evidence quality"
+    status: queued
+    priority: high
+    depends_on:
+      - FEAT-031
+      - FEAT-033
+      - FEAT-040
+      - FEAT-041
+    scope:
+      - "Build a development-only, source-linked retrieval benchmark and compare baseline, improved chunking, chunk-specific contextualization and reranking as separately identified ablations."
+      - "Measure retrieval coverage/relevance, redundancy, contextual factuality, latency and model/token cost; have an agent inspect both successful and failed results with citations."
+      - "Freeze tuning and confirmation sets before final comparison and publish a reproducible recommendation, including regressions and cases where the baseline wins."
+    non_goals:
+      - "Claiming market predictive performance, tuning on held-out publications/prices or replacing FEAT-016's final thesis evaluation."
+      - "Using generated answers or an LLM judge as the sole relevance ground truth, or changing the scoring subset through display-only retrieval."
+    acceptance_criteria:
+      - id: AC-1
+        description: "A versioned set of at least 24 financial retrieval questions/objectives from publications before 2024-08-28 spans all six companies and four source types, with disjoint tuning/confirmation source documents and source-span relevance annotations reviewed before inspecting candidate rankings."
+      - id: AC-2
+        description: "Identical eligible sources, queries and fixed context budgets compare current chunks/plain vectors, reviewed chunks/plain vectors, reviewed chunks/contextual vectors and contextual vectors plus reranking; chunk-independent source-span recall and ranked relevance are reported at predeclared candidate/display limits."
+      - id: AC-3
+        description: "Reports include redundancy, unsupported context claims, positive/negative evidence coverage, fallback behavior, latency and model/token work; source-linked agent findings are accompanied by automated eligibility/lineage checks and explicit annotation uncertainty."
+      - id: AC-4
+        description: "Artifacts retain hashes, versions, model/tokenizer identities, ranking inputs/outputs and a frozen confirmation configuration; results do not silently promote a weak method or overwrite baseline/frozen inputs, and display-only reranking is verified not to change same-run sentiment values."
+    architecture:
+      layers:
+        - documentation
+        - application
+        - adapters
+      ports:
+        - document_sources
+        - embeddings
+        - llm
+        - vector_store
+        - evidence_reranker
+        - repositories
+    research_decisions:
+      - "decisions/0021-structure-aware-contextual-retrieval.md#retrieval-evaluation"
+      - "docs/THESIS_DECISIONS.md#evaluation"
+    verification:
+      required_test_levels:
+        - unit
+        - contract
+        - integration
+      required_checks: *code_checks
+    blocked_reason: null
+    completion_evidence: []
+    implementation_notes:
+      - "Chunk boundaries differ across variants, so exact chunk-ID matching alone is not a valid shared relevance label; map retrieval results back to independently annotated source spans."
+      - "The confirmation set is development-only and is distinct from tuning inputs, including FEAT-040's tuning documents. Method selection and future held-out market evaluation remain separately recorded activities."

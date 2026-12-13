@@ -1,14 +1,16 @@
 """API request and response schemas kept separate from domain entities."""
 
-from datetime import date
-from typing import Literal
+from datetime import date, datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from sentiment_system.domain.accounts import normalize_email, normalize_username
 from sentiment_system.domain.companies import APPROVED_COMPANY_REGISTRY
 from sentiment_system.domain.investment_thesis import InvestmentHorizon, InvestmentStyle, RiskTolerance
+
+ApprovedCompany = Annotated[str, AfterValidator(lambda company: APPROVED_COMPANY_REGISTRY.lookup(company).ticker)]
 
 
 class ApiSchema(BaseModel):
@@ -103,6 +105,55 @@ class FixtureIngestionResponse(ApiSchema):
     chunk_count: int
 
 
+class BatchRunRequest(ApiSchema):
+    """Optional scope for a manual source-to-prediction batch."""
+
+    company: str | None = None
+    as_of: date | None = None
+    source_scope: Literal["operational", "frozen"] = "operational"
+
+    @field_validator("company")
+    @classmethod
+    def validate_company(cls, company: str | None) -> str | None:
+        """Normalize an optional company against the canonical registry."""
+        return None if company is None else APPROVED_COMPANY_REGISTRY.lookup(company).ticker
+
+
+class CompanyIngestionRequest(ApiSchema):
+    """Date and explicit cached-source scope for one company's preparation."""
+
+    as_of: date | None = None
+    source_scope: Literal["operational", "frozen"] = "operational"
+
+
+class CompanyIngestionResponse(ApiSchema):
+    """Total selected data, embedding work and audit identity."""
+
+    status: Literal["completed"]
+    run_id: str
+    company: str
+    source_scope: Literal["operational", "frozen"]
+    document_count: int
+    chunk_count: int
+    indexed_chunk_count: int
+    embedded_chunk_count: int
+    reused_chunk_count: int
+
+
+class BatchRunResponse(ApiSchema):
+    """Counts and run identity returned by a completed manual batch."""
+
+    status: Literal["completed"]
+    run_id: str
+    document_count: int
+    chunk_count: int
+    indexed_chunk_count: int
+    scored_chunk_count: int
+    snapshot_count: int
+    companies: tuple[str, ...]
+    source_scope: Literal["operational", "frozen"]
+
+
 class SentimentResponse(ApiSchema):
     """Public sentiment score and derived label."""
 
@@ -116,8 +167,11 @@ class PredictionEvidenceResponse(ApiSchema):
 
     chunk_id: str
     published_at: date
+    sentiment: SentimentResponse
     importance_score: float
     excerpt: str
+    context_id: str = ""
+    generated_context: str = ""
 
 
 class PredictionResponse(ApiSchema):
@@ -134,9 +188,64 @@ class PredictionResponse(ApiSchema):
     evidence: tuple[PredictionEvidenceResponse, ...]
     run_id: str
     user_id: str | None
+    prediction_id: str
+    rule_version: str | None
+    run_metadata: dict[str, object]
+    thesis_parameters: dict[str, object]
 
 
 class PredictionHistoryResponse(ApiSchema):
     """Prediction history for one authenticated user."""
 
     predictions: tuple[PredictionResponse, ...]
+
+
+class EvaluationObservationResponse(ApiSchema):
+    """One auditable prediction-to-market outcome."""
+
+    company: str
+    prediction_as_of: date
+    entry_date: date
+    exit_date: date
+    forecast_horizon_days: int
+    variant: str
+    benchmark_mode: str
+    benchmark_symbol: str
+    used_spy_fallback: bool
+    predicted_score: float
+    subject_return: float
+    benchmark_return: float
+    excess_return: float
+
+
+class EvaluationExclusionResponse(ApiSchema):
+    """An incomplete evaluation outcome retained with its reason."""
+
+    company: str
+    prediction_as_of: date
+    forecast_horizon_days: int
+    reason: str
+
+
+class EvaluationMetricResponse(ApiSchema):
+    """One aggregate result for a variant, benchmark, and horizon."""
+
+    variant: str
+    benchmark_mode: str
+    forecast_horizon_days: int
+    observation_count: int
+    directional_sample_size: int
+    directional_hit_rate: float | None
+    spearman_correlation: float | None
+
+
+class EvaluationReportResponse(ApiSchema):
+    """Immutable reproducible market-outcome evaluation report."""
+
+    report_id: str
+    created_at: datetime
+    corpus_manifest_version: str
+    market_snapshot_version: str
+    observations: tuple[EvaluationObservationResponse, ...]
+    exclusions: tuple[EvaluationExclusionResponse, ...]
+    metrics: tuple[EvaluationMetricResponse, ...]

@@ -1,0 +1,36 @@
+{$SITE_ADDRESS} {
+	encode gzip zstd
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	@ui_assets path /ui/*
+	header @ui_assets Cache-Control "no-cache"
+
+	@has_api_key {
+		header X-API-Key {$SERVICE_API_KEY}
+	}
+
+	@has_bearer_key {
+		header Authorization "Bearer {$SERVICE_API_KEY}"
+	}
+
+	handle @has_api_key {
+		reverse_proxy app:8000
+	}
+
+	handle @has_bearer_key {
+		reverse_proxy app:8000
+	}
+
+	handle {
+		basic_auth {
+			{$UI_BASIC_AUTH_USER} {$UI_BASIC_AUTH_HASH}
+		}
+		reverse_proxy app:8000
+	}
+}

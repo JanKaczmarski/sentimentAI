@@ -15,6 +15,7 @@ from sentiment_system.domain.predictions import (
     CompanySentimentSnapshot,
     PredictionEvidence,
     SnapshotWindow,
+    sort_evidence,
 )
 from sentiment_system.domain.scoring import ChunkScoreRecord
 from sentiment_system.domain.sentiment import SentimentScore
@@ -39,9 +40,13 @@ class AggregateSnapshots:
         self._scores = scores
         self._snapshots = snapshots
 
-    def execute(self, *, company: str, as_of: date, run_id: str) -> int:
+    def execute(self, *, company: str, as_of: date, run_id: str, processing_config_version: str | None = None) -> int:
         """Create 30-, 90-, and 365-day snapshots for one company and run."""
         inputs = self._scored_chunks(company=company, run_id=run_id)
+        if processing_config_version is not None and any(
+            chunk.processing_config_version != processing_config_version for chunk, _, _ in inputs
+        ):
+            raise ValueError("scoring run contains mixed processing variants")
         for window in SnapshotWindow:
             sentiment, evidence = _aggregate(inputs, as_of=as_of, window=window)
             self._snapshots.save(
@@ -92,8 +97,11 @@ def _aggregate(
             PredictionEvidence(
                 chunk_id=chunk.chunk_id,
                 published_at=published_at,
+                sentiment=score_record.sentiment,
                 importance_score=score_record.importance_score,
                 excerpt=chunk.content,
+                context_id=chunk.context_id,
+                generated_context=chunk.generated_context,
             )
         )
 
@@ -102,4 +110,4 @@ def _aggregate(
         return SentimentScore(score=0.5, confidence=0.0), ()
     score = sum(item[0] * item[1] for item in weighted) / denominator
     confidence = sum(item[1] for item in weighted) / sum(item[2] for item in weighted)
-    return SentimentScore(score=score, confidence=confidence), tuple(evidence)
+    return SentimentScore(score=score, confidence=confidence), sort_evidence(evidence)
