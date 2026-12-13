@@ -1,4 +1,4 @@
-"""Integration tests for the local browser testing UI."""
+"""Integration tests for the local browser research workbench UI."""
 
 import re
 
@@ -22,10 +22,12 @@ def test_ui_serves_page_and_same_origin_assets() -> None:
     assert redirect.headers["location"] == "/ui/"
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
-    assert 'class="terminal-header"' in page.text
-    assert 'class="terminal-layout"' in page.text
+    assert 'class="topbar"' in page.text
+    assert 'class="workbench"' in page.text
+    assert 'id="session-modal"' in page.text
     assert 'id="account-form"' in page.text
-    assert 'src="/ui/app.js"' in page.text
+    assert 'id="connect-key-form"' in page.text
+    assert 'src="/ui/app.js?v=10"' in page.text
     assert script.status_code == 200
     assert "sessionStorage" in script.text
     assert "/user/account" in script.text
@@ -33,33 +35,36 @@ def test_ui_serves_page_and_same_origin_assets() -> None:
     assert "/user/strategy/" in script.text
     assert 'id="batch-form"' in page.text
     assert 'id="batch-company"' in page.text
-    assert 'id="research-companies"' in page.text
     for ticker in ("META", "CRM", "V", "DIS", "WHR", "T", "AMAT"):
-        assert f'value="{ticker}"' in page.text
+        assert f'data-company="{ticker}"' in page.text
     assert 'id="batch-as-of"' in page.text
+    assert 'id="batch-scope"' in page.text
+    assert 'id="load-prediction"' in page.text
     assert 'id="prediction-card"' in page.text
+    assert 'id="audit-panel"' in page.text
+    assert 'data-tip="' in page.text
     assert "/batch/run" in script.text
     assert "/companies/" in script.text
     assert "renderPrediction" in script.text
-    assert "Show more" in script.text
-    assert "Show less" in script.text
+    assert "more excerpts" in script.text
+    assert "Show fewer" in script.text
     assert "slice(0, 5)" in script.text
     assert "sentiment.label" in script.text
+    assert "generated_context" in script.text
     assert 'classList.toggle("ready"' in script.text
     assert stylesheet.status_code == 200
     assert "--ink" in stylesheet.text
-    assert "--terminal-lime" in stylesheet.text
+    assert "--accent" in stylesheet.text
 
 
-def test_terminal_preserves_current_company_selection_and_form_bindings() -> None:
+def test_workbench_preserves_company_selection_and_form_bindings() -> None:
     client = TestClient(create_app(container=ApplicationContainer()))
     page = BeautifulSoup(client.get("/ui/").text, "html.parser")
     script = client.get("/ui/app.js").text
     companies = ("META", "CRM", "V", "DIS", "WHR", "T", "AMAT")
 
     assert page.select_one("#batch-company")["value"] == "META"
-    assert tuple(option["value"] for option in page.select("#research-companies option")) == companies
-    assert tuple(ticker.get_text() for ticker in page.select(".terminal-ticker strong")) == companies
+    assert tuple(ticker.get_text() for ticker in page.select(".company-pill strong")) == companies
 
     ids = [element["id"] for element in page.select("[id]")]
     assert len(ids) == len(set(ids)), "Each script binding must resolve to a unique element"
@@ -67,7 +72,8 @@ def test_terminal_preserves_current_company_selection_and_form_bindings() -> Non
         assert page.select_one(f"#{element_id}") is not None, element_id
 
     for form_id, control_ids in {
-        "account-form": ("account-email", "account-username"),
+        "account-form": ("account-email", "account-username", "account-submit"),
+        "connect-key-form": ("existing-api-key", "connect-key-submit"),
         "thesis-form": (
             "thesis-companies",
             "risk-tolerance",
@@ -77,14 +83,18 @@ def test_terminal_preserves_current_company_selection_and_form_bindings() -> Non
             "thesis-submit",
             "cancel-edit",
         ),
-        "batch-form": ("batch-company", "batch-as-of", "batch-submit"),
+        "batch-form": ("batch-company", "batch-as-of", "batch-scope", "load-prediction", "batch-submit"),
     }.items():
         form = page.select_one(f"#{form_id}")
+        assert form is not None, form_id
         assert form.find_parent("form") is None
         for control_id in control_ids:
-            assert page.select_one(f"#{control_id}").find_parent("form") is form, control_id
+            control = page.select_one(f"#{control_id}")
+            assert control is not None, control_id
+            assert control.find_parent("form") is form, control_id
 
     assert page.select_one("#prediction-card").has_attr("hidden")
+    assert page.select_one("#evidence-section").has_attr("hidden")
     assert not page.select_one("#prediction-placeholder").has_attr("hidden")
     assert page.select_one("#api-key-panel").has_attr("hidden")
 
