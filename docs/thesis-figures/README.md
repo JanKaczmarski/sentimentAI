@@ -43,3 +43,11 @@ Same company (`V`, `2026-08-28`) and same Stage 1 LLM run (`#0523a509`), produci
 ![Chunk sentiment breakdown and Stage 1 vs Stage 2 latency](07_chart_distribution_and_latency.png)
 
 - Files: `07_chart_distribution_and_latency.png`, `07_chart_distribution_and_latency.pdf`
+
+## 6. Production Observability (Prometheus + Grafana at `/grafana/`)
+
+Live `SentimentAI — Production Observability` dashboard served behind Caddy HTTPS Basic Auth / `X-API-Key` at `/grafana/`, displaying real Stage 2 request rates, p50/p95 latencies, HTTP status classes (`2xx`/`4xx`), and app container RSS/CPU:
+
+![Grafana production observability dashboard](08_grafana_observability.png)
+
+- File: `08_grafana_observability.png`
