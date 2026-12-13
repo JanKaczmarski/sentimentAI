@@ -153,8 +153,14 @@ def build_container() -> ApplicationContainer:
     document_source = (
         CachedCorpusDocumentSource(Path(data_root)) if data_root else FixtureDocumentSource(_POC_DOCUMENTS)
     )
-    if runtime.research_mode and not document_source.fetch_documents():
-        raise RuntimeConfigurationError("SENTIMENT_DATA_ROOT contains no supported cached source documents")
+    if runtime.research_mode:
+        has_documents = (
+            document_source.has_documents
+            if isinstance(document_source, CachedCorpusDocumentSource)
+            else bool(document_source.fetch_documents())
+        )
+        if not has_documents:
+            raise RuntimeConfigurationError("SENTIMENT_DATA_ROOT contains no supported cached source documents")
     llm_config = LLMConfig.from_env()
     llm_scorer = build_llm_scorer(
         llm_config,
@@ -223,8 +229,7 @@ def build_container() -> ApplicationContainer:
     frozen_ingestion = None
     frozen_manifest: dict[str, object] = {}
     if isinstance(document_source, CachedCorpusDocumentSource) and document_source.manifest_sha256:
-        assert data_root is not None
-        frozen_source = CachedCorpusDocumentSource(data_root, scope="frozen")
+        frozen_source = document_source.frozen_view()
         frozen_ingestion = IngestDocuments(
             frozen_source,
             document_repository,

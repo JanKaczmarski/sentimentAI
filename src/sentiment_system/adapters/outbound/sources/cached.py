@@ -28,6 +28,7 @@ _FINAL_MANIFEST_VERSION = FINAL_CORPUS_VERSION
 _FINAL_COMPANIES = RESEARCH_TICKERS
 _FINAL_RAW_SUFFIXES = frozenset({".html", ".htm", ".pdf", ".txt"})
 _MAX_CACHED_SOURCE_BYTES = 64 * 1024 * 1024
+_HASH_BUFFER_BYTES = 128 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +40,25 @@ class _FinalCompany:
     sector_retrieved_at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class _CachedDocumentEntry:
+    """Verified metadata descriptor whose file bytes are materialized on demand."""
+
+    document_id: str
+    source_id: str
+    company: str
+    source: str
+    published_at: date
+    document_type: str
+    manifest_version: str
+    original_byte_sha256: str
+    raw_path: Path
+    cleaned_path: Path | None = None
+    duplicate_raw_to_cleaned: bool = False
+    artifact: SourceArtifact | None = None
+    provenance: SourceProvenance | None = None
+
+
 class CacheManifestError(ValueError):
     """Raised when a cache manifest or referenced source file is invalid."""
 
@@ -46,39 +66,65 @@ class CacheManifestError(ValueError):
 class CachedCorpusDocumentSource:
     """Load immutable local SEC and curated IR documents without network access."""
 
-    def __init__(self, root: Path, *, scope: Literal["operational", "frozen"] = "operational") -> None:
+    def __init__(
+        self,
+        root: Path,
+        *,
+        scope: Literal["operational", "frozen"] = "operational",
+        _preloaded_evaluation: tuple[_CachedDocumentEntry, ...] | None = None,
+        _preloaded_manifest_sha256: str | None = None,
+    ) -> None:
         if scope not in {"operational", "frozen"}:
             raise CacheManifestError("source scope must be operational or frozen")
         self._root = root
-        self._evaluation_documents = self._load_final_corpus() or ()
-        manifest = root / "data" / "corpora" / _FINAL_MANIFEST_VERSION / "manifest.json"
-        self.manifest_sha256 = hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else None
+        if _preloaded_evaluation is not None:
+            self._evaluation_entries = _preloaded_evaluation
+            self.manifest_sha256 = _preloaded_manifest_sha256
+        else:
+            self._evaluation_entries = self._load_final_corpus() or ()
+            manifest = root / "data" / "corpora" / _FINAL_MANIFEST_VERSION / "manifest.json"
+            self.manifest_sha256 = hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else None
         if scope == "frozen":
-            if not self._evaluation_documents:
+            if not self._evaluation_entries:
                 raise CacheManifestError("frozen corpus manifest and documents are required")
-            self._documents = self._evaluation_documents
+            self._entries = self._evaluation_entries
             return
         # Preserve the broad operational cache. Prefer frozen lineage only for the
         # exact same source revision; a different revision remains separate evidence.
-        documents: dict[tuple[str, str, str, str], SourceDocument] = {}
-        for document in (*self._load_sec(), *self._load_ir(), *self._load_sec_history(), *self._evaluation_documents):
-            checksum = document.original_byte_sha256
-            if checksum is None:
+        entries: dict[tuple[str, str, str, str], _CachedDocumentEntry] = {}
+        for entry in (*self._load_sec(), *self._load_ir(), *self._load_sec_history(), *self._evaluation_entries):
+            checksum = entry.original_byte_sha256
+            if not checksum:
                 raise CacheManifestError("cached sources require verified original bytes")
-            key = (document.company, document.source, document.source_id, checksum)
-            previous = documents.get(key)
-            if previous is not None and previous.published_at != document.published_at:
+            key = (entry.company, entry.source, entry.source_id, checksum)
+            previous = entries.get(key)
+            if previous is not None and previous.published_at != entry.published_at:
                 # Legacy quarterly snapshots used fiscal report dates. Authoritative
                 # filing/history or frozen metadata takes precedence over that defect.
                 if previous.artifact is not None:
                     if previous.artifact.path.startswith("data/sec/history/"):
                         raise CacheManifestError("conflicting publication metadata for the same source revision")
-            documents[key] = document
-        self._documents = tuple(documents.values())
+            entries[key] = entry
+        self._entries = tuple(entries.values())
+
+    @property
+    def has_documents(self) -> bool:
+        """Return whether any verified cached source entries are available without reading payloads."""
+        return bool(self._entries)
+
+    def frozen_view(self) -> "CachedCorpusDocumentSource":
+        """Return a frozen-scope view sharing the already-verified evaluation metadata."""
+        return CachedCorpusDocumentSource(
+            self._root,
+            scope="frozen",
+            _preloaded_evaluation=self._evaluation_entries,
+            _preloaded_manifest_sha256=self.manifest_sha256,
+        )
 
     def fetch_evaluation_documents(self) -> tuple[SourceDocument, ...]:
         """Return only explicit immutable research-manifest records, never the broad cache."""
-        return tuple(sorted(self._evaluation_documents, key=_document_sort_key))
+        ordered = sorted(self._evaluation_entries, key=_entry_sort_key)
+        return tuple(_materialize_entry(entry) for entry in ordered)
 
     def fetch_documents(
         self,
@@ -87,17 +133,18 @@ class CachedCorpusDocumentSource:
         published_after: date | None = None,
         published_before: date | None = None,
     ) -> tuple[SourceDocument, ...]:
-        documents = (
-            document
-            for document in self._documents
-            if (company is None or document.company == company.upper())
-            and (published_after is None or document.published_at > published_after)
-            and (published_before is None or document.published_at < published_before)
+        selected = (
+            entry
+            for entry in self._entries
+            if (company is None or entry.company == company.upper())
+            and (published_after is None or entry.published_at > published_after)
+            and (published_before is None or entry.published_at < published_before)
         )
-        return tuple(sorted(documents, key=_document_sort_key))
+        ordered = sorted(selected, key=_entry_sort_key)
+        return tuple(_materialize_entry(entry) for entry in ordered)
 
-    def _load_sec_history(self) -> tuple[SourceDocument, ...]:
-        documents = []
+    def _load_sec_history(self) -> tuple[_CachedDocumentEntry, ...]:
+        entries: list[_CachedDocumentEntry] = []
         metadata: dict[tuple[str, str, str], tuple[object, ...]] = {}
         supported = {company.ticker for company in APPROVED_COMPANIES}
         for manifest_path in sorted((self._root / "data/sec/history").glob("*/manifest.json")):
@@ -121,10 +168,11 @@ class CachedCorpusDocumentSource:
                 published = _final_date(item, "published_at")
                 if published != _final_date(item, "filed_at"):
                     raise CacheManifestError("history publication date disagrees with filing date")
-                path, raw = _verified_cache_file(
+                expected_sha = _final_sha256(item, "raw_sha256")
+                path = _verify_cache_file_metadata(
                     self._root,
                     _string(item, "raw_path"),
-                    _final_sha256(item, "raw_sha256"),
+                    expected_sha,
                     allowed_suffixes=_FINAL_RAW_SUFFIXES,
                 )
                 source_id = _string(item, "accession_number")
@@ -132,25 +180,24 @@ class CachedCorpusDocumentSource:
                 if urlparse(url).hostname not in {"sec.gov", "www.sec.gov", "data.sec.gov"}:
                     raise CacheManifestError("history source must use an official SEC host")
                 items = _final_string_list(item, "form_items")
-                key = (ticker, source_id, item["raw_sha256"])
+                key = (ticker, source_id, expected_sha)
                 identity_metadata = (published, form, items, url)
                 if key in metadata and metadata[key] != identity_metadata:
                     raise CacheManifestError("conflicting history metadata for one source revision")
                 metadata[key] = identity_metadata
-                content = _source_text(path, raw)
-                documents.append(
-                    SourceDocument(
-                        document_id=f"sec:{source_id}:{hashlib.sha256(raw).hexdigest()}",
+                entries.append(
+                    _CachedDocumentEntry(
+                        document_id=f"sec:{source_id}:{expected_sha}",
                         source_id=source_id,
                         company=ticker,
                         source="sec",
                         published_at=published,
                         document_type="earnings_release" if form == "8-K" and "2.02" in items else form,
-                        raw_content=content,
-                        cleaned_content="",
                         manifest_version="sec-history-v1",
+                        original_byte_sha256=expected_sha,
+                        raw_path=path,
                         artifact=SourceArtifact(
-                            sha256=hashlib.sha256(raw).hexdigest(),
+                            sha256=expected_sha,
                             path=item["raw_path"],
                             source_url=url,
                             retrieved_at=_final_timestamp(item, "retrieved_at"),
@@ -159,9 +206,9 @@ class CachedCorpusDocumentSource:
                         ),
                     )
                 )
-        return tuple(sorted(documents, key=_document_sort_key))
+        return tuple(sorted(entries, key=_entry_sort_key))
 
-    def _load_final_corpus(self) -> tuple[SourceDocument, ...] | None:
+    def _load_final_corpus(self) -> tuple[_CachedDocumentEntry, ...] | None:
         corpus_root = self._root / "data" / "corpora" / _FINAL_MANIFEST_VERSION
         if corpus_root.is_symlink() or (corpus_root.exists() and not corpus_root.is_dir()):
             raise CacheManifestError(f"invalid final corpus directory: {corpus_root}")
@@ -170,9 +217,9 @@ class CachedCorpusDocumentSource:
         manifest_path = corpus_root / "manifest.json"
         if manifest_path.is_symlink() or not manifest_path.is_file():
             raise CacheManifestError(f"missing regular final corpus manifest: {manifest_path}")
-        return _load_final_manifest(manifest_path, corpus_root)
+        return _load_final_manifest_entries(manifest_path, corpus_root)
 
-    def _load_sec(self) -> tuple[SourceDocument, ...]:
+    def _load_sec(self) -> tuple[_CachedDocumentEntry, ...]:
         manifest_path = self._root / "data" / "sec" / "manifests" / "previous_calendar_quarter_earnings_releases.json"
         if not manifest_path.is_file():
             return ()
@@ -181,7 +228,7 @@ class CachedCorpusDocumentSource:
         releases = payload.get("releases")
         if not isinstance(releases, list):
             raise CacheManifestError(f"{manifest_path} has no releases list")
-        documents = []
+        entries: list[_CachedDocumentEntry] = []
         for release in releases:
             if not isinstance(release, dict):
                 raise CacheManifestError(f"{manifest_path} contains an invalid release")
@@ -189,7 +236,7 @@ class CachedCorpusDocumentSource:
             source_id = _string(release, "accession_number")
             path = self._root / "data" / "sec" / "earnings_releases" / f"{ticker}_{source_id}.txt"
             path = _contained_source(self._root, path.relative_to(self._root).as_posix())
-            actual_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+            actual_hash = _stream_sha256(path)
             expected_hash = release.get("raw_sha256")
             if expected_hash is not None:
                 if not path.is_file():
@@ -198,9 +245,8 @@ class CachedCorpusDocumentSource:
                     raise CacheManifestError(f"invalid raw_sha256 for {path}")
                 if actual_hash != expected_hash:
                     raise CacheManifestError(f"checksum mismatch for {path}")
-            documents.append(
-                _document(
-                    path=path,
+            entries.append(
+                _CachedDocumentEntry(
                     document_id=f"sec:{source_id}",
                     source_id=source_id,
                     company=ticker,
@@ -210,6 +256,9 @@ class CachedCorpusDocumentSource:
                     ),
                     document_type=str(release.get("document_type") or "earnings_release"),
                     manifest_version=manifest_version,
+                    original_byte_sha256=actual_hash,
+                    raw_path=path,
+                    duplicate_raw_to_cleaned=True,
                     artifact=SourceArtifact(
                         sha256=actual_hash,
                         path=path.relative_to(self._root).as_posix(),
@@ -219,11 +268,11 @@ class CachedCorpusDocumentSource:
                     ),
                 )
             )
-        return tuple(documents)
+        return tuple(entries)
 
-    def _load_ir(self) -> tuple[SourceDocument, ...]:
+    def _load_ir(self) -> tuple[_CachedDocumentEntry, ...]:
         root = self._root / "data" / "company_communications" / "curated"
-        documents = []
+        entries: list[_CachedDocumentEntry] = []
         for manifest_path in sorted(root.glob("*/manifest.csv")):
             _contained_source(self._root, manifest_path.relative_to(self._root).as_posix())
             with manifest_path.open(encoding="utf-8", newline="") as handle:
@@ -234,21 +283,21 @@ class CachedCorpusDocumentSource:
                         self._root, (manifest_path.parent / filename).relative_to(self._root).as_posix()
                     )
                     expected_hash = _row_string(row, "sha256", manifest_path)
-                    actual_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+                    actual_hash = _stream_sha256(path)
                     if actual_hash != expected_hash:
                         raise CacheManifestError(f"checksum mismatch for {path}")
-                    content = _read_text(path)
-                    documents.append(
-                        SourceDocument(
+                    entries.append(
+                        _CachedDocumentEntry(
                             document_id=f"investor_relations:{filename}",
                             source_id=filename,
                             company=ticker,
                             source="investor_relations",
                             published_at=date.fromisoformat(_row_string(row, "published_at", manifest_path)),
                             document_type=_row_string(row, "document_type", manifest_path),
-                            raw_content=content,
-                            cleaned_content=content,
                             manifest_version="ir-v1",
+                            original_byte_sha256=actual_hash,
+                            raw_path=path,
+                            duplicate_raw_to_cleaned=True,
                             artifact=SourceArtifact(
                                 sha256=actual_hash,
                                 path=path.relative_to(self._root).as_posix(),
@@ -256,12 +305,47 @@ class CachedCorpusDocumentSource:
                             ),
                         )
                     )
-        return tuple(documents)
+        return tuple(entries)
+
+
+def _materialize_entry(entry: _CachedDocumentEntry) -> SourceDocument:
+    """Read and decode one verified source entry on demand instead of holding the full corpus in RAM."""
+    if entry.cleaned_path is not None:
+        raw_content = _source_text(entry.raw_path, _read_bounded_bytes(entry.raw_path))
+        cleaned_content = _utf8_text(entry.cleaned_path, _read_bounded_bytes(entry.cleaned_path))
+    elif entry.duplicate_raw_to_cleaned:
+        raw_content = _read_text(entry.raw_path)
+        cleaned_content = raw_content
+    else:
+        raw_content = _source_text(entry.raw_path, _read_bounded_bytes(entry.raw_path))
+        cleaned_content = ""
+    return SourceDocument(
+        document_id=entry.document_id,
+        source_id=entry.source_id,
+        company=entry.company,
+        source=entry.source,
+        published_at=entry.published_at,
+        document_type=entry.document_type,
+        raw_content=raw_content,
+        cleaned_content=cleaned_content,
+        manifest_version=entry.manifest_version,
+        artifact=entry.artifact,
+        provenance=entry.provenance,
+    )
 
 
 def _load_final_manifest(
     manifest_path: Path, corpus_root: Path, *, expected_version: str = _FINAL_MANIFEST_VERSION
 ) -> tuple[SourceDocument, ...]:
+    return tuple(
+        _materialize_entry(entry)
+        for entry in _load_final_manifest_entries(manifest_path, corpus_root, expected_version=expected_version)
+    )
+
+
+def _load_final_manifest_entries(
+    manifest_path: Path, corpus_root: Path, *, expected_version: str = _FINAL_MANIFEST_VERSION
+) -> tuple[_CachedDocumentEntry, ...]:
     payload = _read_json(manifest_path)
     _final_integer(payload, "schema_version", expected=2)
     if _final_string(payload, "manifest_version") != expected_version:
@@ -271,8 +355,8 @@ def _load_final_manifest(
     if not isinstance(records, list) or not records:
         raise CacheManifestError("final corpus records must be a non-empty list")
 
-    documents = tuple(_parse_final_record(value, corpus_root, companies, expected_version) for value in records)
-    split = CorpusSplit.from_publications(document.published_at for document in documents)
+    entries = tuple(_parse_final_record_entry(value, corpus_root, companies, expected_version) for value in records)
+    split = CorpusSplit.from_publications(entry.published_at for entry in entries)
     window = _final_object(payload.get("corpus_window"), "corpus_window")
     if (_final_date(window, "start"), _final_date(window, "end")) != (split.start, split.cutoff):
         raise CacheManifestError("final corpus_window must derive from the latest included publication")
@@ -282,7 +366,7 @@ def _load_final_manifest(
         raise CacheManifestError(
             "final corpus held_out_starts must be the first included publication after development"
         )
-    if any(document.published_at < split.start for document in documents):
+    if any(entry.published_at < split.start for entry in entries):
         raise CacheManifestError("final corpus record is outside the approved publication window")
     try:
         reviewed, _ = load_sector_review(
@@ -292,20 +376,20 @@ def _load_final_manifest(
             raise ValueError("company metadata disagrees with downloaded sector evidence")
     except (ValueError, KeyError, TypeError, OSError) as error:
         raise CacheManifestError(f"invalid final corpus sector evidence: {error}") from error
-    record_ids = {document.provenance.manifest_record_id for document in documents if document.provenance is not None}
+    record_ids = {entry.provenance.manifest_record_id for entry in entries if entry.provenance is not None}
     source_versions = {
-        (document.source, document.source_id, document.provenance.raw_sha256)
-        for document in documents
-        if document.provenance is not None
+        (entry.source, entry.source_id, entry.provenance.raw_sha256)
+        for entry in entries
+        if entry.provenance is not None
     }
-    if len(record_ids) != len(documents):
+    if len(record_ids) != len(entries):
         raise CacheManifestError("final corpus record IDs must be unique")
-    if len(source_versions) != len(documents):
+    if len(source_versions) != len(entries):
         raise CacheManifestError("final corpus source revisions must be unique by source ID and raw hash")
-    _validate_canonical_groups(documents)
+    _validate_canonical_groups(entries)
     if "cleaning_provenance" in payload:
         _validate_cleaning_provenance(payload, corpus_root)
-    return documents
+    return entries
 
 
 def _validate_cleaning_provenance(payload: dict[str, Any], corpus_root: Path) -> None:
@@ -321,7 +405,7 @@ def _validate_cleaning_provenance(payload: dict[str, Any], corpus_root: Path) ->
         entries.extend(values)
     for value in entries:
         entry = _final_object(value, "cleaning provenance artifact")
-        _verified_cache_file(
+        _verify_cache_file_metadata(
             corpus_root,
             _final_string(entry, "path"),
             _final_sha256(entry, "sha256"),
@@ -360,6 +444,15 @@ def _parse_final_record(
     companies: dict[str, _FinalCompany],
     manifest_version: str,
 ) -> SourceDocument:
+    return _materialize_entry(_parse_final_record_entry(value, corpus_root, companies, manifest_version))
+
+
+def _parse_final_record_entry(
+    value: object,
+    corpus_root: Path,
+    companies: dict[str, _FinalCompany],
+    manifest_version: str,
+) -> _CachedDocumentEntry:
     record = _final_object(value, "record")
     source = _final_string(record, "source")
     source_type = _final_string(record, "source_type")
@@ -380,28 +473,28 @@ def _parse_final_record(
         form_items=form_items,
     )
     published_at = _final_date(record, "published_at")
-    raw_path, raw_bytes = _verified_cache_file(
+    raw_sha256 = _final_sha256(record, "raw_sha256")
+    raw_path = _verify_cache_file_metadata(
         corpus_root,
         _final_string(record, "raw_path"),
-        _final_sha256(record, "raw_sha256"),
+        raw_sha256,
         allowed_suffixes=_FINAL_RAW_SUFFIXES,
     )
-    cleaned_path, cleaned_bytes = _verified_cache_file(
+    cleaned_sha256 = _final_sha256(record, "cleaned_sha256")
+    cleaned_path = _verify_cache_file_metadata(
         corpus_root,
         _final_string(record, "cleaned_path"),
-        _final_sha256(record, "cleaned_sha256"),
+        cleaned_sha256,
         allowed_suffixes=frozenset({".txt"}),
     )
-    raw_content = _source_text(raw_path, raw_bytes)
-    cleaned_content = _utf8_text(cleaned_path, cleaned_bytes)
     provenance = SourceProvenance(
         manifest_record_id=_final_string(record, "record_id"),
         source_url=_final_https_url(record, "source_url"),
         retrieved_at=_final_timestamp(record, "retrieved_at"),
         raw_path=_final_string(record, "raw_path"),
-        raw_sha256=_final_sha256(record, "raw_sha256"),
+        raw_sha256=raw_sha256,
         cleaned_path=_final_string(record, "cleaned_path"),
-        cleaned_sha256=_final_sha256(record, "cleaned_sha256"),
+        cleaned_sha256=cleaned_sha256,
         parser_version=_final_string(record, "parser_version"),
         source_type=source_type,
         form=form,
@@ -416,7 +509,7 @@ def _parse_final_record(
     # Cleaning revisions share original bytes but must never collide in persisted
     # documents/chunks. Keep the predecessor's historical identity unchanged.
     revision_id = f"{source}:{source_id}:{provenance.raw_sha256}"
-    return SourceDocument(
+    return _CachedDocumentEntry(
         document_id=(
             revision_id if manifest_version == RESEARCH_SELECTION_VERSION else f"{manifest_version}:{revision_id}"
         ),
@@ -425,9 +518,10 @@ def _parse_final_record(
         source=source,
         published_at=published_at,
         document_type=document_type,
-        raw_content=raw_content,
-        cleaned_content=cleaned_content,
         manifest_version=manifest_version,
+        original_byte_sha256=raw_sha256,
+        raw_path=raw_path,
+        cleaned_path=cleaned_path,
         provenance=provenance,
     )
 
@@ -462,25 +556,25 @@ def _validate_source_record(
     raise CacheManifestError("final corpus record has an unsupported source type")
 
 
-def _validate_canonical_groups(documents: tuple[SourceDocument, ...]) -> None:
-    groups: dict[str, list[SourceDocument]] = {}
-    for document in documents:
-        provenance = document.provenance
+def _validate_canonical_groups(entries: tuple[_CachedDocumentEntry, ...]) -> None:
+    groups: dict[str, list[_CachedDocumentEntry]] = {}
+    for entry in entries:
+        provenance = entry.provenance
         if provenance is None:
             raise CacheManifestError("final corpus document is missing provenance")
-        groups.setdefault(provenance.content_group_id, []).append(document)
+        groups.setdefault(provenance.content_group_id, []).append(entry)
     for group_id, records in groups.items():
         if sum(record.provenance is not None and record.provenance.canonical_for_scoring for record in records) != 1:
             raise CacheManifestError(f"content group {group_id} must have exactly one canonical record")
 
 
-def _verified_cache_file(
+def _verify_cache_file_metadata(
     corpus_root: Path,
     raw_path: str,
     expected_hash: str,
     *,
     allowed_suffixes: frozenset[str],
-) -> tuple[Path, bytes]:
+) -> Path:
     relative_path = PurePosixPath(raw_path)
     if relative_path.is_absolute() or any(part in {"", ".", ".."} for part in relative_path.parts):
         raise CacheManifestError(f"cached path must be a safe relative path: {raw_path}")
@@ -494,15 +588,35 @@ def _verified_cache_file(
         raise CacheManifestError(f"cached path escapes the corpus directory: {raw_path}") from error
     if path.is_symlink() or not path.is_file():
         raise CacheManifestError(f"missing regular cached source file: {path}")
+    actual_hash = _stream_sha256(path, max_bytes=_MAX_CACHED_SOURCE_BYTES)
+    if actual_hash != expected_hash:
+        raise CacheManifestError(f"checksum mismatch for {path}")
+    return path
+
+
+def _stream_sha256(path: Path, *, max_bytes: int | None = None) -> str:
+    hasher = hashlib.sha256()
+    total = 0
+    try:
+        with path.open("rb") as handle:
+            while chunk := handle.read(_HASH_BUFFER_BYTES):
+                total += len(chunk)
+                if max_bytes is not None and total > max_bytes:
+                    raise CacheManifestError(f"cached source file exceeds {max_bytes} bytes: {path}")
+                hasher.update(chunk)
+    except OSError as error:
+        raise CacheManifestError(f"cannot read cached source file: {path}") from error
+    return hasher.hexdigest()
+
+
+def _read_bounded_bytes(path: Path) -> bytes:
     try:
         content = path.read_bytes()
     except OSError as error:
         raise CacheManifestError(f"cannot read cached source file: {path}") from error
     if len(content) > _MAX_CACHED_SOURCE_BYTES:
         raise CacheManifestError(f"cached source file exceeds {_MAX_CACHED_SOURCE_BYTES} bytes: {path}")
-    if hashlib.sha256(content).hexdigest() != expected_hash:
-        raise CacheManifestError(f"checksum mismatch for {path}")
-    return path, content
+    return content
 
 
 def _source_text(path: Path, content: bytes) -> str:
@@ -610,23 +724,15 @@ def _final_https_url(payload: dict[str, object], key: str) -> str:
     return value
 
 
-def _document(**values: object) -> SourceDocument:
-    path = values.pop("path")
-    if not isinstance(path, Path) or not path.is_file():
-        raise CacheManifestError(f"missing cached source file: {path}")
-    content = _read_text(path)
-    return SourceDocument(raw_content=content, cleaned_content=content, **values)  # type: ignore[arg-type]
-
-
-def _document_sort_key(document: SourceDocument) -> tuple[object, ...]:
+def _entry_sort_key(entry: _CachedDocumentEntry) -> tuple[object, ...]:
     return (
-        document.published_at,
-        document.source,
-        document.source_id,
-        document.company,
-        document.original_byte_sha256 or "",
-        document.document_id,
-        document.artifact.path if document.artifact else "",
+        entry.published_at,
+        entry.source,
+        entry.source_id,
+        entry.company,
+        entry.original_byte_sha256,
+        entry.document_id,
+        entry.artifact.path if entry.artifact else "",
     )
 
 
