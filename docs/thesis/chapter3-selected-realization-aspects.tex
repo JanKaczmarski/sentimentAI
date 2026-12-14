@@ -1,0 +1,967 @@
+% =============================================================================
+% Chapter 3 -- Selected realization aspects
+%
+% Evidence snapshot: repository HEAD c5bdc95 (branch "demo" = "develop" plus the
+% Groq demo launcher and a presentation file), inspected on 2026-11-01.
+% External data repository "sentimentAI-data" at revision dcfab90 (pinned in
+% research-data.lock.json).
+%
+% Packages assumed by this file (all appear in the chapter template):
+%   booktabs, tabularx, array, listings, svg (\includesvg), amsmath.
+% Diagrams: images/implementation-architecture.svg, images/database-erd.svg,
+%           images/prediction-workflow.svg  (generated from the repository state).
+%
+% Comments of the form "% Evidence:" name the repository files supporting the
+% preceding paragraph or table. Visible "[TODO ...]" markers are questions the
+% repository cannot answer and that the authors must resolve before submission.
+% =============================================================================
+
+\chapter{Selected realization aspects}
+\label{sec:selected-realization-aspects}
+
+This chapter describes the system as it exists in the project repository. The
+source code, SQL migrations, configuration files, tests and the project's decision
+records were used as evidence; the architecture and requirements of Chapter~2 are not
+repeated. Functionality is labelled \emph{implemented}, \emph{partially implemented}
+or \emph{planned}, and the chapter states where the implementation differs from the
+design. The description refers to the repository state of 1~November 2026. The
+Python package comprises approximately 8.4~thousand lines of code
+(\texttt{src/sentiment\_system}), accompanied by approximately 9.8~thousand lines of tests
+and 5.4~thousand lines of acquisition and governance scripts (physical lines,
+including blank lines and comments).
+% Evidence: wc -l over src/**/*.py (8365), tests/**/*.py (9761), scripts/ and tools/ (5443).
+
+
+\section{Implementation Overview and Architecture}
+\label{sec:implementation-overview}
+
+The system is realized as a single Python~3.13 package, \texttt{sentiment\_system}, that
+is run as one FastAPI process. Its internal structure follows a modular monolith with a
+small hexagonal core: pure domain entities (\texttt{domain/}), use cases and port
+interfaces (\texttt{application/}), technology-specific adapters (\texttt{adapters/}) and
+a composition root (\texttt{bootstrap/}). The domain and application layers import neither FastAPI,
+PostgreSQL, Qdrant nor provider SDKs; use cases receive their external dependencies through a port
+implemented with \texttt{typing.Protocol}. There is one deviation from this rule:
+\texttt{IngestFixtureCommunication} instantiates the in-process \texttt{FixtureDocumentSource} adapter
+directly to wrap an HTTP payload in the standard ingestion path.
+% Evidence: AGENTS.md (Structure, Development Rules); src/sentiment_system/ layout;
+% application/ports/*.py; bootstrap/container.py; grep of imports in domain/ and application/
+% (only use_cases/ingest_fixture_communication.py imports an adapter).
+
+The components of Chapter~2 do not map one-to-one onto packages. There is no module
+named \emph{Orchestrator}, \emph{Data Ingest} or \emph{RAG Service}; these
+responsibilities are distributed over use-case classes. Table~\ref{tab:implementation-status}
+relates each component of the design to its realization and states its status.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Realization and status of the components designed in Chapter~2}
+\label{tab:implementation-status}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.15\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{.17\textwidth}@{}}
+\toprule
+\textbf{Component} & \textbf{Realization in the repository} & \textbf{Status} \\
+\midrule
+REST API & \texttt{adapters/inbound/api/} (\texttt{routes.py}, \texttt{schemas.py}) & Implemented \\
+Orchestrator & No dedicated module. Coordination is split between \texttt{RunBatch} (ingestion to aggregation) and \texttt{GeneratePrediction} (thesis application); both run synchronously inside the HTTP request & Implemented \\
+Data Ingest & \texttt{IngestDocuments}, the \texttt{DocumentSource} port and \texttt{CachedCorpusDocumentSource}. At runtime only a local, hash-verified file cache is read; live SEC, investor-relations and e-mail connectors do not exist (\texttt{sources/sec.py} and \texttt{sources/investor\_relations.py} contain only a docstring). Company communications are accepted through a fixture endpoint & Partially implemented \\
+Processing and RAG & Chunking in \texttt{IngestDocuments}; embedding and indexing in \texttt{IndexChunks} through the \texttt{EmbeddingProvider} and \texttt{VectorStore} ports. \texttt{VectorStore.search} is implemented by both vector adapters but is not called by any use case; contextual (summary-prepended) scoring is not implemented & Partially implemented \\
+Base Scoring & \texttt{ScoreChunks} and the \texttt{LLMScorer} port, realized by \texttt{LocalLlamaLLMScorer} for any OpenAI-compatible endpoint (\texttt{llm/groq.py} is a docstring-only placeholder) & Implemented \\
+Sentiment Aggregator & \texttt{AggregateSnapshots}: company snapshots for the 30-, 90- and 365-day windows. Document-level scores are not produced (\texttt{aggregate\_sentiment.py} is a docstring-only placeholder) & Partially implemented \\
+Investment Thesis Engine & \texttt{PersonalizeSnapshots}, deterministic and without an LLM call (\texttt{apply\_investment\_thesis.py} is a docstring-only placeholder) & Implemented \\
+Evaluation & \texttt{EvaluatePredictions}, \texttt{MarketOutcomeResolver} and \texttt{CachedCsvMarketData} compute and persist reports; \texttt{GET /evaluation/reports/\{id\}} returns a stored report. No route, scheduler or runner executes an evaluation, and no report is stored in the repository & Partially implemented \\
+PostgreSQL & \texttt{persistence/postgres.py} and twelve SQL migrations & Implemented \\
+Qdrant & \texttt{vector/qdrant.py} & Implemented \\
+Prometheus, Grafana & Compose services, scrape configuration and a Grafana data source; the application mounts the default \texttt{prometheus\_client} registry at \texttt{/metrics}. No application metrics or dashboards are defined & Partially implemented \\
+Daily batch scheduling & \texttt{adapters/inbound/scheduler.py} contains only a docstring; batches are started manually with \texttt{POST /batch/run} & Planned \\
+\bottomrule
+\end{tabularx}
+\end{table}
+% Evidence: src/sentiment_system/application/use_cases/*.py; adapters/outbound/**;
+% grep shows no call of VectorStore.search or VectorQuery outside the adapters/ports;
+% one-line docstring-only files: scheduler.py, llm/groq.py, sources/sec.py,
+% sources/investor_relations.py, market_data/yahoo.py, observability/metrics.py,
+% use_cases/aggregate_sentiment.py, use_cases/apply_investment_thesis.py;
+% compose.yaml; monitoring/; docs/SYSTEM_AUDIT.md; FEATURES.yaml.
+
+Three differences from the design are worth noting. First, a batch run does not
+produce a prediction: the batch computes investor-independent company snapshots, and
+a prediction is generated by a separate request that applies an investor's thesis to
+the stored snapshots. Second, market prices are not retrieved from Yahoo Finance at
+runtime; the evaluation code reads a frozen CSV snapshot of daily prices
+(\texttt{CachedCsvMarketData}), and \texttt{market\_data/yahoo.py} is a placeholder.
+Third, the \texttt{yfinance} dependency declared in \texttt{pyproject.toml} is not
+imported anywhere in the repository.
+% Evidence: application/use_cases/run_batch.py, generate_prediction.py;
+% market_data/cached_files.py; pyproject.toml; grep for "import yfinance" (no match);
+% decisions/0018-frozen-market-snapshot-and-evaluation-coverage.md.
+
+\begin{figure}[!htbp]
+    \centering
+    \includesvg[width=.95\textwidth,inkscapelatex=false]{images/implementation-architecture}
+    \caption{Implemented system architecture. Dashed boxes are docstring-only placeholders or code that is not connected to the runtime.}
+    \label{fig:implementation-architecture}
+\end{figure}
+
+Figure~\ref{fig:implementation-architecture} adds the implementation-level view to
+Figure~\ref{fig:architecture}. Four interactions determine how the parts cooperate.
+\begin{enumerate}
+    \item The browser console and any other HTTP client use the same REST routes.
+    The routes contain no business logic: they validate input with Pydantic schemas,
+    obtain a use case from the container stored in \texttt{app.state.container} and map
+    domain exceptions to HTTP status codes.
+    \item Use cases depend only on ports. The composition root
+    (\texttt{bootstrap/container.py}) selects the adapter for each port from environment
+    variables, so the same use cases run against in-memory fakes (development and unit
+    tests) or against PostgreSQL, Qdrant and a real model endpoint (research mode,
+    Section~\ref{sec:backend-structure}).
+    \item The write path (\texttt{POST /batch/run}) and the read path
+    (\texttt{GET /companies/\{ticker\}/prediction}) are decoupled by persisted records:
+    the batch writes chunks, scores, snapshots and a run record; the prediction request
+    only reads the snapshots of the latest completed run.
+    \item The source documents are read from a separate research-data repository
+    (\texttt{SENTIMENT\_DATA\_ROOT}), which Compose mounts into the application container
+    read-only. The application never writes to it.
+\end{enumerate}
+% Evidence: adapters/inbound/api/routes.py; bootstrap/main.py, container.py, config.py;
+% compose.yaml (volume "${SENTIMENT_DATA_ROOT}:/data:ro"); README.md (Research Data Repository).
+
+
+\section{Technology Stack and Design Decisions}
+\label{sec:technology-stack}
+
+Table~\ref{tab:technology-stack} lists the technologies actually used in the
+implementation. The rationale column contains a reason only where the project
+documentation records one; otherwise it states that none is recorded.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Technology stack used in the project}
+\label{tab:technology-stack}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.12\textwidth} >{\raggedright\arraybackslash}p{.20\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Area} & \textbf{Technology} & \textbf{Role in the system} & \textbf{Rationale} \\
+\midrule
+Language, tooling & Python 3.13, \texttt{uv}, Hatchling & Interpreter pinned in \texttt{.python-version}; \texttt{uv} installs from \texttt{uv.lock} and runs every command; Hatchling builds the wheel & Not recorded. The public PyPI index is configured explicitly so that \texttt{uv} works without private-index credentials (\texttt{README.md}) \\
+Backend & FastAPI, Uvicorn, Pydantic~2 & HTTP routing, dependency injection, ASGI server; request and response schemas with \texttt{extra="forbid"} & A REST API with Swagger documentation is sufficient for the thesis (\texttt{docs/THESIS\_DECISIONS.md}); the framework choice is not recorded \\
+Relational store & PostgreSQL~16, psycopg~3 & System of record for accounts, theses, documents, chunks, scores, snapshots, predictions, runs, provenance and evaluation reports; hand-written SQL, no ORM & Schema direction accepted in decision~0001; a disposable SQLite workspace was rejected in favour of PostgreSQL-backed integration tests (FEAT-019) \\
+Vector store & Qdrant~1.19.0, \texttt{qdrant-client} & Cosine-distance collection of chunk embeddings with filterable payload & Not recorded \\
+Embeddings & \texttt{sentence-transformers} (\texttt{BAAI/bge-small-en-v1.5}); Ollama endpoint (\texttt{nomic-embed-text}) & Vectors for chunk indexing. The local model is the code default; Ollama is the Compose default & Real local semantic embeddings are required for research results (decision~0003). Ollama is used in Compose because the development host blocked Hugging Face downloads through an untrusted proxy certificate (FEAT-028 notes) \\
+LLM inference & \texttt{openai} SDK against OpenAI-compatible endpoints: Ollama (\texttt{llama3.1:8b}); Groq (\texttt{openai/gpt-oss-20b}, demo launcher only) & Chunk scoring in JSON mode at temperature~0 & Groq as primary and a local Llama-compatible model as optional backend (\texttt{docs/THESIS\_DECISIONS.md}); in the code both use one OpenAI-compatible adapter \\
+Document parsing & BeautifulSoup~4, \texttt{pypdf} & Text extraction from SEC HTML/SGML submissions and PDF transcripts & Not recorded \\
+Market data & Cached CSV snapshot; acquisition scripts with \texttt{httpx} and \texttt{urllib} & Offline daily prices for evaluation & Provider-neutral reader, so that the acquisition provider may change (\texttt{docs/THESIS\_DECISIONS.md}) \\
+Observability & \texttt{prometheus-client}, Prometheus~2.54.1, Grafana~11.2.0 & \texttt{/metrics} endpoint, scrape configuration, Grafana data source & Prometheus and Grafana from the beginning (\texttt{docs/THESIS\_DECISIONS.md}) \\
+Frontend & HTML, CSS and JavaScript without framework or build step & Local console served by FastAPI at \texttt{/ui/} & Decision~0007: avoids \texttt{curl} for manual testing, adds no second runtime or build system \\
+Infrastructure & Docker, Docker Compose & Services \texttt{app}, \texttt{postgres}, \texttt{qdrant}, \texttt{prometheus}, \texttt{grafana} with named volumes & Compose from the beginning (\texttt{docs/THESIS\_DECISIONS.md}); everyday checks stay Docker-free (decision~0013) \\
+Quality & \texttt{pytest}, \texttt{pytest-cov}, black, isort, ruff, mypy (strict), \texttt{pip-audit}, GitHub Actions & Tests, formatting (line length 120), lint rules E4/E7/E9/F, static typing, dependency audit, CI & Fast local loop separated from infrastructure checks (decision~0013) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+% Evidence: pyproject.toml; uv.lock; compose.yaml; Dockerfile; .github/workflows/ci.yml;
+% .env.example; scripts/run_demo.py; decisions/0003, 0007, 0013; FEATURES.yaml (FEAT-019,
+% FEAT-028 implementation_notes); docs/THESIS_DECISIONS.md.
+
+\textbf{[TODO for authors: the repository records no rationale for choosing FastAPI,
+Qdrant, PostgreSQL over other databases, \texttt{uv}, or BeautifulSoup/\texttt{pypdf}.
+Add one or two sentences per technology if a reason exists, or delete the column
+entries.]}
+
+Four design decisions shaped the implementation and are documented in the repository.
+
+\paragraph{Ports with deterministic fakes.}
+Ports exist only for replaceable or external boundaries: document sources, embeddings,
+the LLM, market data, the vector store and ten repository interfaces. Each port has an
+in-memory or deterministic counterpart (for example \texttt{DeterministicLLMScorer} and
+\texttt{DeterministicEmbeddings}), which keeps the fast test loop independent of Docker and
+network access (decision~0013).
+
+\paragraph{Two-stage processing.}
+The costly LLM stage is investor-independent and its results are stored as company
+snapshots; personalization is a deterministic rule set evaluated per request without an
+LLM call. Several investors and several versions of a thesis therefore reuse one scoring
+run, which an integration test exercises
+(\texttt{test\_durable\_frozen\_pipeline\_keeps\_multiple\_investors\_and\_thesis\_versions}).
+
+\paragraph{Fail-closed research mode.}
+When \texttt{APP\_ENV} is \texttt{research} or \texttt{production}, start-up fails unless
+PostgreSQL, Qdrant and the data root are configured, and it rejects the deterministic
+scorer and mock embeddings (Section~\ref{sec:backend-structure}).
+
+\paragraph{Immutable, verified inputs.}
+Research data live in a separate repository pinned by commit
+(\texttt{research-data.lock.json}); every file read by the cache adapter is checked
+against a SHA-256 hash from its manifest. The README gives the separation as the way to
+prevent research data from being written into the application repository by accident.
+
+Two further observations concern the dependency list. \texttt{apscheduler} and
+\texttt{cryptography} are declared in \texttt{pyproject.toml}, but no module in
+\texttt{src}, \texttt{scripts}, \texttt{tools} or \texttt{tests} imports them (as for
+\texttt{yfinance}, mentioned above). Earlier prototypes are also part of the history:
+the legacy \texttt{poc/} implementation used SQLite, an in-memory Qdrant instance, mock
+embeddings by default and one LLM call per user, and it was replaced by the two-stage
+design (\texttt{docs/ARCHITECTURE.md}, Implementation Status).
+% Evidence: grep "import apscheduler|cryptography|yfinance" over src, scripts, tools,
+% tests returns no match; docs/ARCHITECTURE.md; AGENTS.md ("poc/ is the legacy implementation").
+
+
+\section{Backend Implementation}
+\label{sec:backend-implementation}
+
+\subsection{Backend Structure and Main Components}
+\label{sec:backend-structure}
+
+Table~\ref{tab:backend-packages} summarizes the package layout. The entry point is
+\texttt{bootstrap/main.py}: \texttt{create\_app()} builds the FastAPI application, stores
+the container returned by \texttt{build\_container()} in \texttt{app.state}, includes the
+API router, mounts the Prometheus ASGI application at \texttt{/metrics} and serves the
+static console from \texttt{web/} at \texttt{/ui/}. The container is a frozen dataclass whose
+fields are the use cases and repositories needed by the routes; a route whose service is
+absent answers HTTP~503.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Package layout of \texttt{src/sentiment\_system}}
+\label{tab:backend-packages}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.20\textwidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Package} & \textbf{Content and responsibility} \\
+\midrule
+\texttt{domain/} & Immutable, self-validating dataclasses: \texttt{SourceDocument}, \texttt{DocumentChunk}, \texttt{ChunkScoreRecord}, \texttt{SentimentScore}, \texttt{CompanySentimentSnapshot}, \texttt{Prediction}, \texttt{InvestmentThesis}, \texttt{ExperimentRun}, \texttt{ExperimentProvenance}, \texttt{EvaluationReport}, the approved company registry and the corpus split rule \\
+\texttt{application/ports/} & Six port modules: document sources, embeddings, LLM scoring, market data, vector store, and ten repository interfaces \\
+\texttt{application/use\_cases/} & Fifteen implemented workflows (ingestion, indexing, scoring, aggregation, personalization, prediction, account and thesis management, batch orchestration, evaluation, SEC content selection) and two docstring-only placeholders \\
+\texttt{adapters/inbound/} & FastAPI routes and Pydantic schemas; the scheduler module is a placeholder \\
+\texttt{adapters/outbound/} & Cached corpus and fixture sources, local and Ollama embeddings, Qdrant and in-memory vector stores, the OpenAI-compatible LLM scorer, cached CSV market data, PostgreSQL and in-memory repositories \\
+\texttt{bootstrap/} & \texttt{config.py} (environment-driven settings and provider factories), \texttt{container.py} (composition root), \texttt{main.py} (application entry point) \\
+Outside the package & \texttt{scripts/} and \texttt{tools/} (offline acquisition, corpus publication, SEC extraction review, evaluation-manifest freezing, feature-registry validation), \texttt{web/} (browser console) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+% Evidence: directory listing of src/sentiment_system; bootstrap/main.py; bootstrap/container.py;
+% routes.py (get_* dependency functions raising HTTP 503).
+
+\paragraph{Runtime modes.}
+\texttt{RuntimeConfig}, \texttt{LLMConfig} and \texttt{EmbeddingConfig} read the
+environment once at start-up (Table~\ref{tab:runtime-settings}). Two modes result. In
+the \emph{development} default, every store is in memory, documents come from a one-document
+fixture and scoring is deterministic, so that the application starts without
+infrastructure. In \emph{research} mode, a missing \texttt{DATABASE\_URL},
+\texttt{QDRANT\_URL} or \texttt{SENTIMENT\_DATA\_ROOT}, a deterministic scorer or a mock
+embedding backend raises a configuration error before any adapter is built. Requesting a
+real backend never silently degrades to a mock: provider errors propagate.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Environment settings read by the composition root}
+\label{tab:runtime-settings}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.28\textwidth} >{\raggedright\arraybackslash}p{.27\textwidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Variable} & \textbf{Values (default)} & \textbf{Effect} \\
+\midrule
+\texttt{APP\_ENV} & \texttt{development} (default), \texttt{research}, \texttt{production} & Selects fail-closed behaviour \\
+\texttt{DATABASE\_URL} & PostgreSQL URL & Enables PostgreSQL repositories and applies migrations \\
+\texttt{QDRANT\_URL}, \texttt{QDRANT\_COLLECTION} & URL; \texttt{sentiment\_chunks} & Enables the Qdrant store \\
+\texttt{SENTIMENT\_DATA\_ROOT} & directory & Enables the cached-corpus source instead of the fixture \\
+\texttt{LLM\_BACKEND}, \texttt{LLM\_MODEL}, \texttt{LLM\_BASE\_URL}, \texttt{LLM\_API\_KEY} & \texttt{deterministic} (default) or \texttt{ollama}; \texttt{llama3.1:8b} & Selects the scorer and its OpenAI-compatible endpoint \\
+\texttt{EMBEDDING\_BACKEND}, \texttt{EMBEDDING\_MODEL}, \texttt{EMBEDDING\_BASE\_URL}, \texttt{EMBEDDING\_API\_KEY} & \texttt{local} (default), \texttt{ollama} or \texttt{mock}; \texttt{BAAI/bge-small-en-v1.5} & Selects the embedding provider \\
+\bottomrule
+\end{tabularx}
+\end{table}
+% Evidence: bootstrap/config.py; bootstrap/container.py; tests/unit/bootstrap/test_config.py;
+% compose.yaml (APP_ENV defaults to research); .env.example.
+
+\paragraph{Domain model.}
+Domain objects are frozen dataclasses that validate their invariants in
+\texttt{\_\_post\_init\_\_}: scores and confidences must lie in $[0,1]$, windows must be
+30, 90 or 365 days, SHA-256 values must be well-formed and cache paths must be safe
+relative paths. A \texttt{SentimentScore} derives its label from the polarity
+(negative below 0.4, positive above 0.6). All provenance mappings pass a guard that rejects
+keys and values resembling secrets (API keys, bearer tokens, private-key headers), so that
+credentials cannot enter stored experiment artefacts. A \texttt{SourceDocument} carries two
+derived identities: a \emph{source revision} (company, source, source identifier and the SHA-256
+of the original bytes) and a \emph{derivation} (revision, cleaning version and hash of the
+cleaned text).
+% Evidence: domain/sentiment.py, documents.py, predictions.py (_SECRET_KEY_PATTERN,
+% _freeze_secret_free_mapping); tests/unit/domain/.
+
+\paragraph{Orchestration.}
+\texttt{RunBatch} is the orchestrator of the write path. One call creates a run identifier,
+persists an \texttt{ExperimentRun} with status \texttt{started}, and executes five
+stages in sequence: ingestion, indexing, scoring, aggregation and exclusion
+synchronization (Listing~\ref{lst:run-batch}). At the start of every stage and at the end of
+the run the run record and the provenance record are saved again, so that the stored
+configuration lists each stage with its status and timestamps. If any stage raises an exception, the run is
+stored as \texttt{failed} together with the failed stage and the exception type, and the
+API answers HTTP~500 carrying the run identifier. The request may be restricted to one
+company and to one of two source scopes: \texttt{operational} (the broad cache) or
+\texttt{frozen} (the immutable research corpus).
+
+\begin{lstlisting}[language=Python,breaklines=true,caption={Stage sequence of \texttt{RunBatch.execute} (abridged)},label={lst:run-batch}]
+try:
+    result = stage("ingestion", ingest)
+    counts["indexed_chunk_count"] = stage(
+        "indexing", lambda: self._indexing.execute(result.chunks))
+    counts["scored_chunk_count"] = stage(
+        "scoring", lambda: self._scoring.execute(
+            result.chunks, run_id=run_id, prompt=self._scoring_prompt))
+    counts["snapshot_count"] = stage("aggregation", lambda: sum(
+        self._aggregation.execute(company=c, as_of=as_of, run_id=run_id)
+        for c in companies))
+    stage("exclusion_sync",
+          lambda: self._exclusion_sync.execute(result.chunks, run_id=run_id))
+    persist("completed")
+except Exception as error:
+    ...                       # mark the active stage as failed
+    persist("failed")
+    raise BatchExecutionError(run_id) from error
+\end{lstlisting}
+% Evidence: application/use_cases/run_batch.py; tests/unit/application/test_run_batch.py.
+
+Other use cases follow the same pattern of constructor-injected ports.
+\texttt{IngestCompanyDocuments} runs only the ingestion and indexing stages for one
+company, records a separate run of type \texttt{ingestion} and reports how many vectors
+were newly embedded and how many were reused. \texttt{CreateAccount} and
+\texttt{ManageInvestmentTheses} implement the account and thesis CRUD operations, and
+\texttt{GeneratePrediction} with \texttt{PersonalizeSnapshots} implement the read path
+(Section~\ref{sec:rag-pipeline}). No component runs in the background: the daily scheduler
+is planned but absent, there is no job queue or worker, and each request is processed
+synchronously in the HTTP worker.
+% Evidence: use_cases/ingest_company_documents.py, create_account.py,
+% manage_investment_theses.py; decisions/0020; docs/SYSTEM_AUDIT.md (finding 4).
+
+
+\subsection{REST API and Communication}
+\label{sec:rest-api-implementation}
+
+The API is a single FastAPI router with request and response models defined in
+\texttt{schemas.py}. All models inherit from one base class that forbids unknown fields and
+strips surrounding whitespace. Tickers are normalized against the approved company
+registry (68 entries in \texttt{domain/companies.py}) by a shared validator, so that a ticker
+outside the registry is rejected with HTTP~422 before a use case runs.
+Table~\ref{tab:rest-api} lists the implemented endpoints; FastAPI additionally generates
+its default OpenAPI description and Swagger interface.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Implemented REST endpoints}
+\label{tab:rest-api}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.075\textwidth} >{\raggedright\arraybackslash}p{.34\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{.17\textwidth}@{}}
+\toprule
+\textbf{Method} & \textbf{Endpoint} & \textbf{Purpose} & \textbf{Main response} \\
+\midrule
+GET & \texttt{/health} & Process liveness only & \texttt{status: ok} \\
+POST & \texttt{/user/account} & Create an account; returns the API key once & 201; 409 if the e-mail or user name exists \\
+POST & \texttt{/user/strategy} & Create a thesis for one or more companies (\texttt{api\_key} query parameter) & 201, \texttt{thesis\_id} \\
+PUT & \texttt{/user/strategy/\{thesis\_id\}} & Replace an owned thesis & 200; 404 \\
+GET & \texttt{/user/strategy} & List the caller's theses & thesis list \\
+GET & \texttt{/user/strategy/\{company\}} & List the caller's theses containing a company & thesis list; 422 for unknown ticker \\
+POST & \texttt{/batch/run} & Run ingestion, indexing, scoring and aggregation (\texttt{company}, \texttt{as\_of}, \texttt{source\_scope}) & run identifier and counts; 500 on failure \\
+POST & \texttt{/companies/\{company\}/ingest} & Prepare one company's documents without scoring & counts of documents, chunks, embedded and reused vectors \\
+POST & \texttt{/companies/\{company\}} & Store one fixture-based company communication & 201, document and chunk count \\
+GET & \texttt{/companies/\{company\}/prediction} & Generate, store and return a personalized prediction (\texttt{as\_of}, \texttt{forecast\_horizon\_days}, \texttt{source\_scope}) & \texttt{PredictionResponse}; 404 if unavailable \\
+GET & \texttt{/user/history/\{user\_id\}} & Stored predictions of the caller & prediction list \\
+GET & \texttt{/evaluation/reports/\{report\_id\}} & Read a stored evaluation report & metrics, observations, exclusions \\
+\bottomrule
+\end{tabularx}
+\end{table}
+% Evidence: adapters/inbound/api/routes.py; schemas.py; tests/integration/test_api.py;
+% tests/unit/adapters/inbound/api/test_schemas.py; decisions/0001, 0020.
+
+\paragraph{Authentication.}
+The API is explicitly non-production. Account creation generates a UUID and a random API
+key (\texttt{secrets.token\_urlsafe(32)}), stores only the SHA-256 digest of the key and
+returns the key once. Account-specific endpoints receive the key as a query parameter
+and compare its digest. The endpoints that start a batch, prepare a company, ingest a
+fixture or read an evaluation report require no key, and there are no roles or
+authorization rules (decision~0001; \texttt{docs/ARCHITECTURE.md}, Non-goals).
+
+\paragraph{Errors.}
+Domain exceptions are translated in the route functions: unknown account, thesis or
+unavailable snapshots give 404, a duplicate e-mail or user name gives 409, an unsupported
+ticker or forecast horizon gives 422 and a failed run gives 500. Request-schema errors
+use FastAPI's default 422 response; no custom error envelope exists
+(Listing~\ref{lst:api-endpoint}).
+
+\begin{lstlisting}[language=Python,breaklines=true,caption={Prediction endpoint (abridged): thin route, domain errors mapped to HTTP status codes},label={lst:api-endpoint}]
+@router.get("/companies/{company}/prediction", response_model=PredictionResponse)
+def get_prediction(company: str, api_key: str,
+                   use_case: Annotated[GeneratePrediction, Depends(get_generate_prediction)],
+                   forecast_horizon_days: int = 20, as_of: date | None = None,
+                   source_scope: Literal["operational", "frozen"] | None = None):
+    try:
+        prediction = use_case.execute(api_key=api_key, company=company,
+            as_of=as_of or date.today(),
+            forecast_horizon_days=forecast_horizon_days, source_scope=source_scope)
+    except (PredictionAccountNotFoundError, PredictionThesisNotFoundError,
+            PredictionUnavailableError) as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except InvalidForecastHorizonError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return _prediction_response(prediction)
+\end{lstlisting}
+
+The prediction response contains the base and the personalized sentiment (score, label
+and confidence), the aggregate confidence, a templated reasoning string, the evidence
+list (chunk identifier, publication date, chunk-level sentiment, importance and excerpt),
+the run identifier, a prediction identifier, the rule version, run metadata and the thesis
+parameters used. Two deviations from the endpoint list of the design documents should be
+noted: the thesis update route takes the thesis identifier
+(\texttt{PUT /user/strategy/\{thesis\_id\}}), and the response exposes the evidence under the
+name \texttt{evidence} rather than \texttt{sources} (the domain entity keeps \texttt{sources}
+as an alias).
+% Evidence: schemas.py (PredictionResponse); domain/predictions.py (Prediction.sources);
+% docs/ARCHITECTURE.md (API Surface).
+
+
+\section{Data Storage and Management}
+\label{sec:data-storage}
+
+The system uses three persistence mechanisms and one in-memory substitute for each of the
+first two.
+\begin{itemize}
+    \item \textbf{PostgreSQL} is the system of record. It stores the sixteen tables shown
+    in Figure~\ref{fig:database-erd} plus the bookkeeping table \texttt{schema\_migrations}.
+    Repositories use \texttt{psycopg} with hand-written SQL; no ORM is involved.
+    \item \textbf{Qdrant} holds a derived projection of the chunks for similarity search.
+    PostgreSQL remains authoritative for chunks, scores and exclusion state.
+    \item \textbf{A read-only file cache} (the research-data repository) contains the raw
+    SEC and investor-relations documents, their cleaned text, manifests and the market-price
+    snapshot. It is not a database, and the application only reads it.
+    \item \textbf{In-memory repositories and vector store} are selected when no database or
+    Qdrant URL is configured; their state is lost on restart.
+\end{itemize}
+% Evidence: bootstrap/container.py; persistence/postgres.py, in_memory.py; vector/qdrant.py,
+% in_memory.py; migrations/0001--0012; compose.yaml.
+
+\begin{figure}[!htbp]
+    \centering
+    \includesvg[width=\textwidth,inkscapelatex=false]{images/database-erd}
+    \caption{Relational schema produced by migrations 0001--0012 (key columns only)}
+    \label{fig:database-erd}
+\end{figure}
+
+The schema is created exclusively by twelve numbered SQL files in
+\texttt{adapters/outbound/persistence/migrations/}. \texttt{PostgresDatabase.migrate()}
+applies each unapplied file once, in name order, and records it in
+\texttt{schema\_migrations}; it runs whenever the container is built with a database URL.
+The diagram in Figure~\ref{fig:database-erd} was derived from these migrations; the
+earlier reference script \texttt{decisions/Sentiment\_AI\_create\_expanded.sql} is a design
+reference and is not applied.
+
+\paragraph{Tables by role.}
+Accounts and theses (\texttt{user\_accounts}, \texttt{investment\_theses},
+\texttt{investment\_thesis\_companies}) store the API-key digest and the structured thesis
+fields; a thesis is assigned to one or more tickers through the third table. The
+document-lineage group separates the identity of the \emph{original bytes}
+(\texttt{source\_revisions}) from each \emph{cleaned materialization}
+(\texttt{source\_documents} with \texttt{document\_derivations}) and from the \emph{manifest
+membership} of a document in a corpus version (\texttt{document\_manifest\_memberships}).
+Chunks are unique per document, processing-configuration version and ordinal. Experiment
+records are append-only: \texttt{experiment\_runs} holds the run and its configuration as
+JSON, \texttt{experiment\_provenance} the prompt, raw response and parsed output, and
+\texttt{chunk\_scores} one row per chunk and run with sentiment, importance, confidence,
+exclusion flag, prompt, raw response and token usage. \texttt{company\_sentiment\_snapshots}
+and their ranked evidence rows store the aggregated window results; \texttt{predictions}
+and \texttt{prediction\_evidence} store each personalized result with its thesis
+parameters and run metadata. The two evidence tables copy the chunk identifier without a
+foreign key. \texttt{evaluation\_reports} keeps observations, exclusions and metrics as JSON
+documents.
+
+\paragraph{Immutability.}
+Repositories enforce idempotent, content-identical writes rather than updates. Saving a
+document takes a PostgreSQL advisory lock on its source revision, returns the existing
+derivation if one matches and raises an error if the stored content differs; saving a chunk
+fails when the same identity would refer to different content. Prediction identifiers are
+SHA-256 hashes of company, date, window, horizon, run, user, rule version and thesis
+parameters, so that different investors and different versions of one thesis can share a
+scoring run without overwriting each other (migration 0012).
+% Evidence: persistence/postgres.py (PostgresDocumentRepository.save,
+% PostgresChunkRepository.save); domain/predictions.py (prediction_id);
+% migrations/0011, 0012; tests/integration/test_postgres_persistence.py.
+
+\paragraph{Vector store.}
+\texttt{QdrantVectorStore} creates a cosine-distance collection on first use and raises an
+error if a later embedding has a different dimension. A point is identified by a UUID
+derived from the chunk identifier and carries the chunk content, document identifier,
+ordinal, processing version, company, publication date (also as an integer ordinal for range
+filters), the \texttt{excluded} flag and an embedding fingerprint. The search interface
+filters server-side by company, by publication date not later than an as-of date and by the
+exclusion flag. \texttt{set\_excluded} updates only the payload, and \texttt{get\_indexed}
+returns existing points so that compatible vectors can be reused. The search function is
+implemented and covered by an integration test, but no pipeline stage calls it
+(Section~\ref{sec:rag-pipeline}).
+% Evidence: vector/qdrant.py; application/ports/vector_store.py; tests/integration/test_qdrant.py;
+% compose.yaml (QDRANT_COLLECTION research_chunks).
+
+\paragraph{Research data.}
+The frozen research corpus (version \texttt{thesis-v2-current-cache-sec-form-aware-v2}) was
+verified in the data repository at the revision pinned by the application. It contains 363
+source records for six companies (META, CRM, V, DIS, WHR, T): 30 annual reports (10-K), 91
+quarterly reports (10-Q), 122 current reports (8-K) and 120 earnings-call transcripts,
+published between 27~August 2021 and 27~August 2026. The development period ends on 27~August
+2024, and 147 records fall into the held-out period beginning on 28~August 2024. The
+accompanying market snapshot contains eleven daily-price series (the six companies, the
+S\&P~500 ETF and four sector ETFs). Segmented into chunks by the production chunker, the
+corpus yields 73\,810 chunks (median 74 words per chunk).
+% Evidence: sentimentAI-data/data/corpora/thesis-v2-current-cache-sec-form-aware-v2/manifest.json
+% (record counts and dates computed 2026-11-01); data/market_prices/nasdaq_2026_10_18_research_v2/;
+% chunk count computed by running IngestDocuments(scope="frozen") with in-memory repositories;
+% research-data.lock.json; decisions/0015, 0016, 0018.
+
+
+\section{RAG Pipeline and Sentiment Prediction}
+\label{sec:rag-pipeline}
+
+The pipeline is executed in two requests (Figure~\ref{fig:prediction-workflow}). A batch
+request turns cached documents into investor-independent company snapshots, and a
+prediction request applies an investor's thesis to the stored snapshots. This section
+follows the execution order and states which stages are only partially implemented. In
+the sense of the thesis, \emph{retrieval} is not part of the current pipeline: every chunk is
+scored on its own, and evidence is selected by deterministic rules instead of by
+similarity search.
+
+\begin{figure}[!htbp]
+    \centering
+    \includesvg[width=.9\textwidth,inkscapelatex=false]{images/prediction-workflow}
+    \caption{Implemented workflow from cached documents to a personalized prediction}
+    \label{fig:prediction-workflow}
+\end{figure}
+
+\subsection*{Document acquisition and cleaning}
+
+At runtime documents are read through the \texttt{DocumentSource} port by
+\texttt{CachedCorpusDocumentSource}, which performs no network access. In the
+\texttt{operational} scope it loads four kinds of cached input: SEC history manifests, a manifest of
+earnings releases, curated investor-relations CSV manifests and the frozen corpus manifest; the \texttt{frozen}
+scope loads only the last one. Every referenced file must lie
+inside the corpus directory, must not be a symbolic link, must not exceed 64~MiB and must match
+its SHA-256 hash; PDF transcripts are converted to text with \texttt{pypdf}. A batch selects
+documents with \texttt{published\_at} strictly before the requested as-of date, which prevents a
+document from influencing a prediction made on its own publication date.
+
+Cleaning is implemented once and used by both the offline corpus publisher
+(\texttt{scripts/acquire\_corpus.py}) and the runtime. For SEC submissions
+\texttt{select\_sec\_content} chooses the narrative content: for 10-K and 10-Q the single
+main report; for 8-K filings the exhibits whose title, description or exhibit index
+identifies an earnings release or accompanying financial statements, excluding
+presentations and unrelated governance exhibits, with a fall-back to the main
+disclosure. \texttt{sec\_html\_to\_text} removes hidden XBRL and style elements but keeps
+table rows on a single line. The generic cleaner applies Unicode NFKC normalization, removes
+control characters and standalone page or navigation markers and rejects documents whose
+share of alphanumeric characters is below 35\%; for non-SEC documents it also removes
+paragraphs repeated three or more times. For records of the frozen corpus the cleaned text
+is read from the pre-materialized cleaned file named in the manifest, and the runtime only
+repeats the readability check.
+% Evidence: adapters/outbound/sources/cached.py (_verified_cache_file, _source_text,
+% fetch_documents); use_cases/sec_content.py; use_cases/ingest_documents.py
+% (_normalize_document, _clean_content, _require_readable_content); scripts/acquire_corpus.py.
+
+\subsection*{Chunking}
+
+\texttt{\_chunk\_document} splits the cleaned text into sentences (with a small list of
+protected abbreviations) and groups at most three consecutive sentences into a chunk;
+a trailing one-sentence chunk is merged into its predecessor, chunks do not overlap and a
+chunk is also closed when it would exceed 2\,000 tokens. Chunk identifiers combine the document
+identifier, a hash of the processing-configuration version (\texttt{processing-v2}) and the
+ordinal, so identical input always yields identical chunks. Documents marked as non-canonical
+in the manifest are stored but not chunked. The token counter used by the runtime is
+\texttt{len(text.split())}, i.e.\ a count of whitespace-separated words, not the tokenizer of
+the scoring model that decision~0003 prescribes.
+% Evidence: ingest_documents.py (_chunk_document, _split_sentences, _split_long_sentence);
+% bootstrap/container.py (token_counter=lambda value: len(value.split()));
+% decisions/0003-processing-and-scoring-configuration.md.
+
+\subsection*{Embedding and indexing}
+
+\texttt{IndexChunks} embeds each chunk with the configured \texttt{EmbeddingProvider}
+(one request per chunk) and upserts it into the vector store in batches of 128. Before
+embedding, it asks the store for the existing points; a point is reused only if chunk
+identity and content, company, publication date and a non-empty vector match and if the
+SHA-256 \emph{embedding fingerprint} (backend, model and encoding version) is equal. Legacy
+or incompatible points are re-embedded. The \texttt{excluded} flag of a new point is taken
+from the latest completed scoring run. The result counts distinguish newly embedded from reused
+vectors, which the standalone ingestion endpoint reports.
+% Evidence: use_cases/index_chunks.py; bootstrap/container.py (embedding_configuration);
+% tests/unit/application/test_index_chunks.py; tests/contract/ports/test_embedding_reuse.py;
+% decisions/0020.
+
+\subsection*{Retrieval and prompt construction}
+
+\textbf{Partially implemented.} The \texttt{VectorStore.search} operation
+(company, as-of and exclusion filters, cosine similarity) exists in the Qdrant and in-memory
+adapters, but no use case invokes it. The scorer interface accepts an optional
+\texttt{context} string, which \texttt{ScoreChunks} never supplies; the prompt therefore
+contains only the chunk text. Consequently the contextual-RAG variant defined in
+decision~0003 (a document summary prepended to each chunk), the 15\,000-token input budget
+and similarity-based evidence ranking are \emph{planned} (features FEAT-031, FEAT-023 and
+FEAT-033 in the feature registry) and are not part of the implemented pipeline.
+% Evidence: grep for ".search(" and "VectorQuery" in application/ (no call);
+% score_chunks.py (scorer.score_chunk(chunk) without context); local_llama.py (context parameter);
+% FEATURES.yaml; docs/SYSTEM_AUDIT.md (findings 5, 7).
+
+\subsection*{LLM scoring}
+
+\texttt{ScoreChunks} calls the \texttt{LLMScorer} port once per chunk, independent of any
+investor. \texttt{LocalLlamaLLMScorer} sends a chat-completion request through the
+\texttt{openai} SDK with a fixed system prompt (Listing~\ref{lst:scoring-prompt}), the chunk text as
+user message, temperature~0 and JSON response mode. The response must be a JSON object with
+exactly the numeric fields \texttt{score}, \texttt{confidence} and \texttt{importance\_score},
+each within $[0,1]$; any transport error, empty response, invalid JSON, additional or missing
+key or out-of-range value raises \texttt{LLMProviderError}. There is no retry and no fallback
+to another scorer, so a failure aborts the batch. For every chunk the system stores the prompt,
+raw response, parsed output and the token usage reported by the provider; the prompt and parsed
+output of the run are also written to the provenance record.
+
+\begin{lstlisting}[language=Python,breaklines=true,caption={System prompt of the chunk scorer (\texttt{llm/local\_llama.py})},label={lst:scoring-prompt}]
+"Score the source text independently of any investor thesis. Return only a JSON
+object with exactly these numeric fields: score, confidence, importance_score.
+Each value must be between 0 and 1. score is polarity where 0 is negative,
+0.5 is neutral, and 1 is positive. importance_score is general evidence value."
+\end{lstlisting}
+
+The 300-token completion limit and the model-tokenizer input budget from decision~0003 are
+not enforced, and the raw response of an invalid reply is not retained, because the
+adapter raises before a result object exists. The \texttt{confidence} field is the model's
+self-reported certainty about the chunk score; it is aggregated further but has not been
+calibrated or evaluated against outcomes.
+% Evidence: adapters/outbound/llm/local_llama.py; use_cases/score_chunks.py;
+% tests/unit/adapters/outbound/llm/test_local_llama.py; docs/SYSTEM_AUDIT.md (finding 5).
+
+\subsection*{Soft exclusion}
+
+Chunks of persistently low importance are removed from later aggregation without being
+deleted. A chunk is marked \texttt{excluded} when its new importance score is below 0.05 and
+the two preceding scores in \emph{completed} earlier runs, ordered by run start time (ties by
+run identifier), were also below 0.05 (Listing~\ref{lst:soft-exclusion}). A later score of at
+least 0.05 restores eligibility. After aggregation, \texttt{SynchronizeChunkExclusions} copies the
+flags into the vector payloads.
+
+\begin{lstlisting}[language=Python,breaklines=true,caption={Soft-exclusion rule in \texttt{ScoreChunks}},label={lst:soft-exclusion}]
+low_scores = sum(1 for item in previous[-2:] if item.importance_score < 0.05)
+excluded = result.importance_score < 0.05 and low_scores >= 2
+\end{lstlisting}
+
+\subsection*{Aggregation into company snapshots}
+
+For each company, \texttt{AggregateSnapshots} produces three snapshots (30, 90 and 365 days) for
+the as-of date of the run. Let $a_i$ be the age in days of chunk $i$ at the as-of date, $s_i$ its
+polarity, $m_i$ its importance and $c_i$ its confidence. A chunk contributes to the window of
+$w$ days if $0 \le a_i \le w$, it is not excluded, $m_i \ge 0.05$ and its weight is positive. The
+weights are
+\begin{equation}
+r_i = \exp\!\left(-\frac{\ln 2}{90}\,a_i\right), \qquad
+b_i = m_i\, r_i, \qquad
+\omega_i = b_i\, c_i,
+\end{equation}
+and the snapshot polarity and confidence are
+\begin{equation}
+S_w = \frac{\sum_i \omega_i\, s_i}{\sum_i \omega_i}, \qquad
+C_w = \frac{\sum_i \omega_i}{\sum_i b_i},
+\end{equation}
+that is, the importance- and recency-weighted mean of the chunk confidences. A window without eligible
+chunks yields the neutral snapshot $(S_w, C_w) = (0.5, 0)$. The snapshot stores all contributing
+chunks as evidence, ordered by importance (descending), publication date (descending) and chunk
+identifier; the list is not truncated. The half-life, thresholds and window set are the
+constants of rule version \texttt{aggregation-personalization-v1} (decision~0005), which is stored
+with every snapshot.
+% Evidence: use_cases/aggregate_snapshots.py (_aggregate, _RECENCY_HALF_LIFE_DAYS,
+% _IMPORTANCE_THRESHOLD); domain/predictions.py (sort_evidence);
+% decisions/0005-aggregation-and-personalization-rules.md; tests/unit/application/test_aggregation.py.
+
+\subsection*{Investment Thesis personalization}
+
+\texttt{PersonalizeSnapshots} applies the structured thesis fields to two stored snapshots
+without calling a model (Table~\ref{tab:personalization-rules}). Let $S_{\mathrm{short}}$ and
+$S_{\mathrm{long}}$ be the selected snapshots and $\alpha_{\mathrm{s}}+\alpha_{\mathrm{l}}=1$ the style
+weights. The base sentiment is the mean of both windows, the personalized sentiment is their
+weighted mean, and the personalized confidence is computed with the same weights:
+\begin{equation}
+S_{\mathrm{base}} = \tfrac{1}{2}\,(S_{\mathrm{short}} + S_{\mathrm{long}}), \qquad
+S_{\mathrm{pers}} = \alpha_{\mathrm{s}}\, S_{\mathrm{short}} + \alpha_{\mathrm{l}}\, S_{\mathrm{long}}.
+\end{equation}
+The label is \texttt{NEGATIVE} if $S_{\mathrm{pers}} \le \tau_-$, \texttt{POSITIVE} if
+$S_{\mathrm{pers}} \ge \tau_+$ and \texttt{NEUTRAL} otherwise. The label of the base sentiment
+uses the fixed thresholds 0.4 and 0.6 with strict inequalities. The optional free-text
+description of a thesis is stored and returned but never interpreted.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Deterministic personalization rules (\texttt{aggregation-personalization-v1})}
+\label{tab:personalization-rules}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.22\textwidth} >{\raggedright\arraybackslash}p{.28\textwidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Thesis field} & \textbf{Value} & \textbf{Effect} \\
+\midrule
+\texttt{investment\_horizon} & \texttt{short\_term} & Windows 30 and 90 days \\
+ & \texttt{long\_term} & Windows 90 and 365 days \\
+\texttt{investment\_style} & \texttt{active} & $(\alpha_{\mathrm{s}},\alpha_{\mathrm{l}}) = (0.7, 0.3)$ \\
+ & \texttt{passive} & $(\alpha_{\mathrm{s}},\alpha_{\mathrm{l}}) = (0.3, 0.7)$ \\
+\texttt{risk\_tolerance} & \texttt{low} & $\tau_- = 0.30$, $\tau_+ = 0.70$ \\
+ & \texttt{medium} & $\tau_- = 0.40$, $\tau_+ = 0.60$ \\
+ & \texttt{high} & $\tau_- = 0.45$, $\tau_+ = 0.55$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+% Evidence: use_cases/personalize_snapshots.py; domain/investment_thesis.py;
+% tests/unit/application/test_personalization.py, test_personalize_snapshots.py.
+
+\subsection*{Prediction assembly}
+
+\texttt{GeneratePrediction} resolves the account from the digest of the API key and takes the
+first thesis of the account that contains the requested ticker. It then selects the latest
+batch or scoring run for that company and as-of date by start time and run identifier. The run
+must be completed and must hold both snapshots required by the thesis; otherwise the request fails with
+``prediction snapshots unavailable'', and no older run is used as a substitute (decision~0019). The
+use case builds a \texttt{Prediction}, stores it with its evidence, and returns it together with
+selected run metadata (pipeline and rule versions, source scope and manifest identity,
+provider, model, embedding configuration and publication rule).
+
+Three properties of the result should be stated precisely. First, the \texttt{reasoning} text is a
+template that names the horizon and style that were applied (``Applied \ldots\ horizon and \ldots\
+investment-style weighting''); it is not generated by an LLM. Second, the evidence consists of
+verbatim chunks with their scores, not of generated explanations. Third,
+\texttt{forecast\_horizon\_days} (allowed values 1, 5, 20, 60 and 252) is validated and stored with
+the prediction, but it does not influence the score, and the \texttt{lookback\_days} field reports
+the single window implied by the horizon (30 or 365 days) although two windows are blended.
+% Evidence: use_cases/generate_prediction.py; decisions/0019; tests/unit/application/
+% test_generate_prediction.py; tests/contract/ports/test_run_chronology.py.
+
+\subsection*{Evaluation against market outcomes}
+
+\textbf{Partially implemented.} \texttt{EvaluatePredictions} joins stored predictions with
+forward returns from the cached price snapshot. The entry is the first trading day strictly
+after the as-of date, the exit is the trading day \emph{h} sessions later, and the return is
+$\mathrm{Close}_{t+h}/\mathrm{Close}_{t}-1$. Excess returns are computed against the sector ETF of the
+company (with the S\&P~500 ETF as fallback) and, as a sensitivity analysis, against the S\&P~500
+ETF. Four variants are scored: base, personalized, a deterministic keyword baseline over the
+evidence text, and a constant no-signal baseline. For every variant, benchmark and horizon the
+report contains the Spearman rank correlation and the directional hit rate (predicted scores
+above 0.6 or below 0.4 against the sign of the excess return); observations that cannot be
+completed are kept as exclusions with a reason. The computation, the report
+persistence and the read endpoint are implemented and unit-tested, but no endpoint, scheduler or script runs a
+complete evaluation, so \emph{no prediction-performance results exist in the repository and none are reported
+here}. \textbf{[TODO for authors: if evaluation results are produced before submission, report them
+in the results chapter and refer to them from here.]}
+% Evidence: use_cases/evaluate_predictions.py; use_cases/market_coverage.py; domain/evaluation.py;
+% bootstrap/container.py (only GetEvaluationReport is wired); tests/unit/application/
+% test_evaluate_predictions.py, test_market_coverage.py; docs/SYSTEM_AUDIT.md (finding 7); FEATURES.yaml (FEAT-016).
+
+Table~\ref{tab:pipeline-status} summarizes the status of each stage.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Status of the pipeline stages}
+\label{tab:pipeline-status}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.28\textwidth} >{\raggedright\arraybackslash}p{.20\textwidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Stage} & \textbf{Status} & \textbf{Remark} \\
+\midrule
+Cached source loading & Implemented & Offline; frozen and operational scopes \\
+Cleaning and chunking & Implemented & Word-count token estimate instead of model tokenizer \\
+Embedding and indexing & Implemented & Per-chunk requests; fingerprinted reuse \\
+Retrieval, context, contextual RAG & Planned & Search exists in adapters but is unused \\
+LLM chunk scoring & Implemented & Strict JSON validation; no retry; no token budgets \\
+Document-level aggregation & Planned & Only company snapshots exist \\
+Company snapshots (30/90/365 days) & Implemented & Rule version \texttt{aggregation-personalization-v1} \\
+Thesis personalization & Implemented & Deterministic, no LLM call \\
+Prediction with evidence & Implemented & Templated reasoning; evidence = verbatim chunks \\
+Market evaluation & Partially implemented & Computation exists; not executable through the application \\
+Daily scheduling & Planned & Manual trigger only \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\section{Frontend Implementation}
+\label{sec:frontend-implementation}
+
+The frontend is a deliberately small browser console for the local API. It consists of three
+static files in \texttt{web/}, an HTML page (221 lines), one JavaScript file (304 lines, no
+framework, no build step) and a stylesheet (1\,001 lines), which FastAPI serves at \texttt{/ui/}
+from the same origin as the API. The page exposes four areas: a research command bar (company
+selection with a list containing the six research companies and one further operational
+ticker, as-of date), the prediction panel, a form for the investor's thesis and saved theses, and
+a session panel for account creation.
+
+State is limited to the API key and the identifier of the thesis being edited. The key
+returned by account creation is kept in \texttt{sessionStorage} and attached as the
+\texttt{api\_key} query parameter of subsequent requests; it disappears with the browser session.
+The main interaction proceeds as follows: the user creates an account (\texttt{POST /user/account}),
+saves or edits a thesis (\texttt{POST} or \texttt{PUT /user/strategy}), and presses the \texttt{RUN RESEARCH} button.
+The script then calls \texttt{POST /batch/run} for the chosen company and date, followed by
+\texttt{GET /companies/\{ticker\}/prediction} with \texttt{forecast\_horizon\_days=20}, and renders the
+result: the base and personalized label and score, the confidence as a percentage and the evidence. The
+first five evidence items are shown with publication date, importance and chunk sentiment; the rest are
+collapsed in a ``Show more'' element. All server-provided text is escaped before insertion into the page.
+% Evidence: web/index.html; web/app.js; bootstrap/main.py (StaticFiles mount);
+% tests/integration/test_web_ui.py; decisions/0007-local-testing-ui.md.
+
+The console does not use several backend capabilities. It does not request the prediction history, the
+standalone ingestion endpoint, the frozen source scope (the default \texttt{operational} scope is
+always used), the reasoning string or evaluation reports. The directory \texttt{web/sketches/} contains
+static design studies that are served by the application but contain no behaviour; they are not
+evidence of implemented functionality and are not described further. The tests for the interface
+request the page and assets through the FastAPI test client and check their content; no browser-based or
+JavaScript tests exist. \textbf{[TODO for authors: add a screenshot of the prediction panel of a real
+run, if a figure is wanted. The repository contains none.]}
+
+
+\section{Testing and Quality Assurance}
+\label{sec:testing-quality-assurance}
+
+The test suite is organized by the layers of the architecture
+(Table~\ref{tab:testing-overview}). In total it contains 294 test functions, which \texttt{pytest}
+expands to 417 test items through parametrization. To establish the current status, the suite was
+executed on 1~November 2026 on the inspected commit. Without any external service configured, 377 items
+passed and 40 were skipped (23 require PostgreSQL, one requires Qdrant and 16 require the data
+repository); none failed. The 16 tests that need the data repository were then run against the pinned data
+revision and all 20 tests of the six affected files passed in 575~s, including an offline replay of
+the whole frozen corpus (363 documents, 18 snapshots, two investors) with deterministic scorer and
+embeddings, during which any network access fails the test. The PostgreSQL and Qdrant tests could not be
+run in this session because no Docker daemon was available; they run in the GitHub Actions workflow,
+which starts both services and whose latest recorded runs on the \texttt{develop} branch finished
+successfully. Line coverage measured by \texttt{pytest-cov} in the first run (without PostgreSQL, Qdrant
+and data repository) was 85\% (4\,112 statements, 603 not covered); the PostgreSQL adapter reached only
+29\% in that run because its tests were skipped, so the figure understates the coverage of the full
+configuration.
+% Evidence: pytest runs of 2026-11-01 (uv run pytest --cov=src/sentiment_system;
+% SENTIMENT_DATA_ROOT=../sentimentAI-data uv run pytest <six integration files>); gh run list
+% (CI run 39621768283, branch develop, success); .github/workflows/ci.yml; test counts by grep "def test_".
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Testing and quality assurance overview}
+\label{tab:testing-overview}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{.17\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{.13\textwidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Test type} & \textbf{Scope} & \textbf{Tool} & \textbf{Status / Evidence} \\
+\midrule
+Unit & Domain rules, use cases with fakes, configuration and container, adapters with injected fake clients, acquisition and validation scripts; 222 functions in 44 files & \texttt{pytest} & Passed in the local run \\
+Contract & Port behaviour of fake and real adapters, cached corpus, cached market data, embedding reuse, exclusion updates, run chronology; 29 functions in 6 files & \texttt{pytest} & Passed locally; PostgreSQL variants (11 items) skipped locally, run in CI \\
+Integration (API, in memory) & Composed application through the FastAPI test client: accounts, theses, predictions, history, batch, ingestion, evaluation reports, UI serving & \texttt{pytest}, \texttt{TestClient} & Passed in the local run \\
+Integration (real cached data) & Frozen and operational corpus loading, company ingestion, evaluation artefacts, market-data snapshot, full offline pipeline replay with deterministic providers & \texttt{pytest} & 20 tests passed against data revision \texttt{dcfab90} (575\,s) \\
+Integration (PostgreSQL, Qdrant) & Repository round trips, durable pipeline, populated-database upgrade, vector filters and reuse after restart & \texttt{pytest}, services & Skipped locally; executed by CI \\
+Static analysis & Formatting, import order, lint, strict typing & black, isort, ruff, mypy & All passed locally (black: 163 files already formatted; mypy strict: no issues in 93 source files) \\
+Dependency and build checks & Lock file, wheel build, vulnerability audit, Compose validation & \texttt{uv}, \texttt{pip-audit} & CI steps; not re-run for this chapter \\
+End-to-end (browser) & --- & --- & Not present \\
+LLM and retrieval quality & --- & --- & Not present; the real LLM adapter is tested only with an injected fake client \\
+\bottomrule
+\end{tabularx}
+\end{table}
+% Evidence: tests/ directory; pytest output; .github/workflows/ci.yml; Makefile;
+% pyproject.toml ([tool.mypy] strict = true; [tool.ruff.lint] select = E4, E7, E9, F).
+
+The mock providers deserve a remark: the deterministic scorer and embeddings used by the replay test
+verify orchestration, persistence and provenance only, and their outputs carry no research
+meaning. The repository documents a single bounded run with a real model (two AMAT documents scored by
+\texttt{llama3.1:8b} through Ollama during the supervisor demonstration, FEAT-028), and the
+demonstration branch can score the small built-in fixture through Groq; none of these runs is
+an evaluation of prediction quality. No accuracy, precision, recall or latency measurements
+exist, and none are claimed. Quality is otherwise enforced by the continuous-integration workflow, which runs
+formatting, lint and type checks, the test suite with PostgreSQL and Qdrant, a compile check, the
+package build, the dependency audit, the governance validators for the feature registry and the
+required documents, a Compose validation and a lock-file check on pull requests and pushes to
+\texttt{main} and \texttt{develop}.
+% Evidence: FEATURES.yaml (FEAT-028 completion_evidence); scripts/run_demo.py; README.md;
+% .github/workflows/ci.yml.
+
+
+\section{Technical Challenges and Solutions}
+\label{sec:technical-challenges}
+
+The challenges below are those documented in decision records, migrations, commit messages or code
+comments. Their chronology (when each problem was found) is not reconstructed here
+because the repository does not record it. \textbf{[TODO for authors: add dates or context from your
+own recollection where useful.]}
+
+\paragraph{Stable identity of heterogeneous sources.}
+The corpus mixes HTML and SGML filings and PDF transcripts, and the same original document is cleaned
+more than once as the parser improves. An early schema identified a document by the hash of its text; for
+PDFs that hash was computed from extracted text, not from the original bytes (the comment of migration~0011
+states that migration~0009 had copied text hashes). The consequence was that a re-cleaned document either
+collided with its predecessor or lost the link to its source file. The solution separates three identities:
+the original bytes (\texttt{source\_revisions}), each cleaned materialization
+(\texttt{document\_derivations}) and the membership in a corpus version
+(\texttt{document\_manifest\_memberships}). Migration~0011 upgrades populated databases while keeping all
+existing document and chunk identifiers, and the document repository refuses to store different content under
+an existing identity. The problem is resolved for the current schema; the upgrade path is covered by integration
+tests that need PostgreSQL.
+% Evidence: migrations/0008--0011; domain/documents.py (source_revision_id, derivation_id);
+% decisions/0017; tests/integration/test_populated_corpus_upgrade.py.
+
+\paragraph{Selecting narrative content from SEC submissions.}
+An SEC 8-K submission may contain a short cover document and several exhibits (earnings release, financial
+supplement, presentation, governance notices), and exhibit numbers do not reveal their role. Feeding all of
+them to the scorer would dilute results with boilerplate. The solution is a deterministic, form-aware selector
+(\texttt{select\_sec\_content}, parser version \texttt{sec-form-aware-v2}) that classifies each exhibit by title,
+description and the filing's exhibit index and records the reason for every decision; unresolved exhibits are
+reported as issues instead of being labelled verified. An offline tool
+(\texttt{scripts/review\_sec\_extraction.py}) exports source, selection decisions and cleaned text for manual
+comparison, and the corpus was re-cleaned with the reviewed implementation (243 SEC filings; the 120 transcripts
+unchanged, decision~0016). The problem is mitigated rather than solved: correctness is checked by manual
+review and is not claimed to be semantic, and some filings reference exhibits (for example an annual report
+Exhibit~13) that are not part of the downloaded file.
+% Evidence: use_cases/sec_content.py; docs/SEC_EXTRACTION_REVIEW.md; decisions/0016; README.md.
+
+\paragraph{Preventing look-ahead bias.}
+Documents must influence a prediction only after publication. Legacy quarterly snapshots carried fiscal report
+dates instead of filing dates, which could place a document before it was public (the loader notes this
+as a defect and prefers the filing or manifest date). The implemented safeguards are the strict condition
+\texttt{published\_at < as\_of} in both source scopes, the rule that SEC history records must have equal
+publication and filing dates, a frozen corpus whose development and held-out boundary is derived from the
+publication dates (\texttt{CorpusSplit}), and, for the evaluation, entry on the first trading day strictly after
+the as-of date. These rules are enforced in ingestion and in the evaluation computation; because no full evaluation
+has been executed, their effect on results is not yet observed.
+% Evidence: adapters/outbound/sources/cached.py (comments in __init__, _load_sec_history);
+% domain/research.py (CorpusSplit); use_cases/market_coverage.py (ALIGNMENT_VERSION);
+% decisions/0006, 0015.
+
+\paragraph{Chronology of repeated scoring runs.}
+Soft exclusion requires three consecutive low importance scores, which presumes that runs are ordered in time. The
+first implementation read the score history ordered by the random run identifier. An audit reproduced the defect with
+fakes: executions low (\texttt{run-x}), low (\texttt{run-y}), high (\texttt{run-a}), low (\texttt{run-z}) were stored in the
+order \texttt{a, x, y, z}, so the chunk was wrongly excluded although the high score had broken the streak. The same
+ordering problem affected the selection of the run behind a prediction. The fix orders runs by start time with the run
+identifier only as tie-breaker, counts only completed runs, lets the batch keep ownership of its run status until
+aggregation has finished, and makes prediction generation use the latest run strictly, without falling back to an older
+one (decision~0019, commit \texttt{c28b8ff}). Contract tests cover the cases and the problem is resolved.
+% Evidence: docs/SYSTEM_AUDIT.md (finding 6); decisions/0019; git commit c28b8ff;
+% tests/contract/ports/test_run_chronology.py; tests/unit/application/test_score_chunks.py.
+
+\paragraph{Reliability of LLM output.}
+A language model may return malformed or out-of-range JSON, and silently replacing failures with defaults
+would corrupt the research data. The scorer therefore requests JSON mode at temperature~0, accepts only the exact key
+set with values in $[0,1]$, never falls back to a mock and fails the run explicitly; stage status and counts are persisted so
+that a failure is traceable. The mitigation is incomplete: there are no retries or checkpoints, the raw text of an invalid
+reply is not kept, and token limits are not enforced (Section~\ref{sec:rag-pipeline}). Durable, resumable scoring jobs
+are planned (feature FEAT-032).
+% Evidence: local_llama.py; score_chunks.py; docs/SYSTEM_AUDIT.md (finding 5); FEATURES.yaml.
+
+\paragraph{Cost and consistency of a full batch.}
+The frozen corpus produces 73\,810 chunks, so a complete batch implies 73\,810 embedding requests and the same number of LLM
+requests, all inside one synchronous HTTP request, and every batch scores all eligible chunks again. Two mechanisms reduce the
+repeated work and keep the stores consistent: embeddings are reused when a stored point has the same fingerprint, so that
+repeated ingestion makes no embedding calls (also after a restart), and exclusion flags are written to Qdrant payloads
+after scoring without new embeddings. A standalone ingestion endpoint allows documents to be prepared separately from scoring.
+Scoring is not incremental, there is no parallelism, and a failure in the middle of a long run loses the unfinished scoring
+(persisted scores of earlier chunks remain, but the run is marked failed). \textbf{[TODO for authors: add the measured
+duration of a real full-corpus run with the chosen model and hardware, if one was performed; the repository contains no such
+measurement.]}
+% Evidence: chunk count computed with IngestDocuments over the frozen scope; use_cases/run_batch.py,
+% index_chunks.py, synchronize_chunk_exclusions.py; decisions/0020; tests/integration/
+% test_pipeline_persistence.py (reuse after restart); docs/SYSTEM_AUDIT.md (finding 4).
+
+\paragraph{Remaining limitations.}
+Beyond the points above, the following items are planned or open according to the feature registry: the scheduler and pipeline
+metrics (FEAT-017), execution of the final evaluation on the frozen scope (FEAT-016), contextual RAG (FEAT-031),
+similarity-based evidence ranking (FEAT-033), a console that separates ingestion from scoring (FEAT-034), a Cyfronet-hosted
+model endpoint (FEAT-037) and a decision on the behaviour when a prediction is unavailable (FEAT-039). Authentication is
+intentionally minimal. \textbf{[TODO for authors: confirm whether the Groq-based demonstration branch belongs to the delivered
+system or only to the supervisor presentation.]}
+% Evidence: FEATURES.yaml (status of FEAT-016, 017, 031, 033, 034, 037, 039); docs/SYSTEM_AUDIT.md.

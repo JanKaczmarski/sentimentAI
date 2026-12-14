@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schemat rozwiązania</title>
+  <style>
+    body {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+      background: #fff;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      max-width: 1120px;
+      font: 600 20px system-ui, sans-serif;
+    }
+
+    text {
+      fill: #17243b;
+      text-anchor: middle;
+    }
+
+    .scoring {
+      color: #155e9b;
+      --card: #eff7ff;
+      --border: #abceed;
+    }
+
+    .personalization {
+      color: #6042b3;
+      --card: #f5f0ff;
+      --border: #cbbbf0;
+    }
+
+    .card-detail {
+      fill: #4a5870;
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .scoring rect, .personalization rect {
+      fill: var(--card);
+      stroke: var(--border);
+      stroke-width: 1.5;
+    }
+
+    .icons, .arrows, .handoff {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .arrows {
+      marker-end: url(#arrow);
+    }
+
+    .handoff {
+      color: #607087;
+      stroke-dasharray: 6 6;
+      marker-end: url(#arrow);
+    }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 400"
+       role="img" aria-labelledby="graph-title graph-description">
+    <title id="graph-title">Schemat rozwiązania</title>
+    <desc id="graph-description">
+      Dokumenty są dzielone na fragmenty, oceniane przez model i zapisywane.
+      Użytkownik ustala reguły personalizacji. System wykorzystuje zapisane
+      oceny do porównania wyniku bazowego i spersonalizowanego, a następnie
+      prezentuje wyniki wraz ze źródłami.
+    </desc>
+    <defs>
+      <marker id="arrow" viewBox="0 0 12 12" markerWidth="12" markerHeight="12"
+              refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M2 2l8 4-8 4" fill="none" stroke="context-stroke"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <path class="handoff" d="M986 148v39q0 12-12 12H714q-12 0-12 12v41"/>
+
+    <g class="scoring">
+      <g class="arrows">
+        <path d="M252 90h48"/>
+        <path d="M536 90h48"/>
+        <path d="M820 90h48"/>
+      </g>
+      <g transform="translate(24 38)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 20)">
+          <path d="M5 2h10l4 4v16H5z M15 2v5h4 M9 12h6 M9 16h6"/>
+        </g>
+        <text x="110" y="77">Dokumenty</text>
+      </g>
+      <g transform="translate(308 38)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 20)">
+          <path d="M4 4h16v6H4z M4 14h16v6H4z M8 7h8 M8 17h8"/>
+        </g>
+        <text x="110" y="77">Fragmenty</text>
+      </g>
+      <g transform="translate(592 38)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 20)">
+          <path d="M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z
+                   M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3
+                   M9 9h6v6H9z"/>
+        </g>
+        <text x="110" y="77">Ocena przez model</text>
+      </g>
+      <g transform="translate(876 38)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 20)">
+          <ellipse cx="12" cy="5" rx="8" ry="3"/>
+          <path d="M4 5v14a8 3 0 0 0 16 0V5 M4 12a8 3 0 0 0 16 0"/>
+        </g>
+        <text x="110" y="77">Zapis wyników</text>
+      </g>
+    </g>
+
+    <g class="personalization">
+      <g class="arrows">
+        <path d="M252 310h48"/>
+        <path d="M536 310h48"/>
+        <path d="M820 310h48"/>
+      </g>
+      <g transform="translate(24 258)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 20)">
+          <circle cx="12" cy="7" r="4"/>
+          <path d="M4 22v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>
+        </g>
+        <text x="110" y="77">Użytkownik</text>
+      </g>
+      <g transform="translate(308 258)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 20)">
+          <path d="M3 5h7m4 0h7 M10 2v6 M3 12h13m4 0h1 M16 9v6 M3 19h4m4 0h10 M7 16v6"/>
+        </g>
+        <text x="110" y="77">Reguły personalizacji</text>
+      </g>
+      <g transform="translate(592 258)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 14)">
+          <path d="M4 20h16 M6 20v-9h4v9 M14 20V5h4v15"/>
+        </g>
+        <text x="110" y="63">Porównanie wyników</text>
+        <text class="card-detail" x="110" y="84">Bazowy i spersonalizowany</text>
+      </g>
+      <g transform="translate(876 258)">
+        <rect width="220" height="104" rx="16"/>
+        <g class="icons" transform="translate(98 20)">
+          <path d="M4 3h16v18H4z M8 15l3-3 2 2 3-4 M8 7h4"/>
+        </g>
+        <text x="110" y="77">Wyniki ze źródłami</text>
+      </g>
+    </g>
+  </svg>
+</body>
+</html>

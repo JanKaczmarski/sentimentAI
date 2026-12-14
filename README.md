@@ -11,8 +11,21 @@ chunk scoring, and deterministic Investment Thesis personalization.
 - Research decisions: [`docs/THESIS_DECISIONS.md`](docs/THESIS_DECISIONS.md)
 - Supervisor reference: [`docs/Inżynierka_arch.docx`](docs/Inżynierka_arch.docx)
 
-The new package is scaffolded and the first domain tests are implemented. The
-legacy POC is preserved for comparison and sample data during the rebuild.
+The thesis package implements cached public-document ingestion, batch scoring,
+company snapshots, deterministic personalization, and prediction history. The
+legacy POC is preserved for comparison and sample data.
+
+The application reads public SEC filings and investor-relations releases and
+transcripts from the cache. It does not ingest investor-relations email.
+Historical stock and ETF prices come from a separate Nasdaq snapshot used for
+evaluation.
+
+## Thesis Repository
+
+The LaTeX source for the written thesis lives in the separate
+[`sentimentAI-thesis` Overleaf project](https://www.overleaf.com/project/69a55c8a6d40d46875fad34c).
+The local Git checkout is `../sentimentAI-thesis/`, alongside this repository
+and `../sentimentAI-data/`.
 
 ## Development Setup
 
@@ -124,6 +137,17 @@ ingestion/batch attempt; required financial information is not silently truncate
 See [FEAT-041 delivery](docs/FEAT_041_DELIVERY.md) for migration, review evidence,
 configuration and reproducible verification.
 
+`RAG_VARIANT=standard` is the default. `RAG_VARIANT=contextual` generates a
+separate description for each chunk and uses it for both indexing and scoring
+without changing the original quotation. The interactive prediction route
+applies the Investment Thesis to saved snapshots. At the thesis cutoff
+(`d996f7e`), evidence was sorted by importance and publication date. Current
+`main` can rerank displayed evidence with a local cross-encoder and falls back
+to the original ordering when reranking is unavailable. See the
+[FEAT-033 delivery record](docs/FEAT_033_DELIVERY.md),
+[`bootstrap/context.py`](src/sentiment_system/bootstrap/context.py) and
+[`generate_prediction.py`](src/sentiment_system/application/use_cases/generate_prediction.py).
+
 The data repository contains raw source snapshots, market-price inputs, CIK
 metadata, and acquisition manifests. Do not commit credentials or private
 documents there.
@@ -152,9 +176,14 @@ Start the local integration environment with:
 docker compose up --build
 ```
 
-The scaffold exposes the API at `http://localhost:8000/health`, Prometheus at
-`http://localhost:9090`, and Grafana at `http://localhost:3000`. The local API
-testing UI is available at `http://localhost:8000/ui/`.
+The API health check is at `http://localhost:8000/health`, and the workbench is
+at `http://localhost:8000/ui/`. The metrics adapter was a placeholder at the
+thesis cutoff; current `main` exposes HTTP metrics to Prometheus and ships a
+Grafana dashboard.
+
+The AWS EC2 deployment setup is described in
+[`infra/deploy/README.md`](infra/deploy/README.md). Scoring is started manually
+through the batch endpoint or the workbench. Recurring scoring is planned.
 
 Open the UI after `make deploy` to create a local account, manage an Investment
 Thesis, run a cached-corpus batch for the available research companies, and
@@ -203,9 +232,9 @@ GitHub Actions additionally starts PostgreSQL and Qdrant and performs the
 containerized integration checks and Compose validation. Those Docker steps are
 CI/e2e checks, not part of the normal local implementation loop.
 
-## Architecture Direction
+## Architecture
 
-The rebuild uses a small hexagonal core:
+The implementation uses a small hexagonal core:
 
 ```text
 domain -> application use cases -> ports -> adapters
@@ -218,5 +247,6 @@ ingest -> normalize -> chunk -> embed -> score -> aggregate
        -> apply Investment Thesis -> evaluate
 ```
 
-Docker Compose services will provide the application, PostgreSQL, Qdrant,
-Prometheus, and Grafana as the infrastructure is implemented.
+Docker Compose wires the application to PostgreSQL and Qdrant. The evaluation
+use case consumes predictions and the pinned Nasdaq data separately from the
+interactive workbench.

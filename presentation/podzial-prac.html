@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Podział prac</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 32px 20px;
+      background: #fff;
+      color: #17243b;
+      font: 16px/1.45 system-ui, sans-serif;
+    }
+
+    main {
+      width: min(100%, 880px);
+    }
+
+    table {
+      width: 100%;
+      table-layout: fixed;
+      border: 1px solid #d5deec;
+      border-spacing: 0;
+      border-radius: 18px;
+      overflow: hidden;
+      text-align: left;
+    }
+
+    th, td {
+      padding-inline: clamp(12px, 4vw, 32px);
+    }
+
+    th {
+      padding-block: 20px;
+      border-bottom: 1px solid #d5deec;
+      background: #edf6ff;
+      color: #185f98;
+      font-size: clamp(22px, 3vw, 28px);
+    }
+
+    th + th {
+      background: #f4f0ff;
+      color: #5043a3;
+    }
+
+    th + th, td + td {
+      border-left: 1px solid #d5deec;
+    }
+
+    td {
+      vertical-align: top;
+      padding-block: 24px;
+      font-size: clamp(14px, 2.2vw, 19px);
+      overflow-wrap: anywhere;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+
+    li + li {
+      margin-top: 12px;
+    }
+
+    li::marker {
+      color: #185f98;
+    }
+
+    td + td li::marker {
+      color: #5043a3;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <table aria-label="Podział prac">
+      <thead>
+        <tr>
+          <th scope="col">Jan</th>
+          <th scope="col">Jakub</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <ul>
+              <li>Podstawowy pipeline analizy sentymentu</li>
+              <li>Interfejs WWW</li>
+              <li>Wdrożenie na AWS EC2</li>
+            </ul>
+          </td>
+          <td>
+            <ul>
+              <li>Przygotowanie danych badawczych</li>
+              <li>Rozwój pipeline’u analizy</li>
+              <li>Dzielenie i kontekstualizacja tekstu</li>
+            </ul>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>
