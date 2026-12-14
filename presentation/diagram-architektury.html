@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagram architektury</title>
+  <style>
+    body {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+      background: #fff;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      max-width: 1400px;
+      font: 16px system-ui, sans-serif;
+      fill: #17243b;
+    }
+
+    .host {
+      fill: #fffaf3;
+      stroke: #e8c89f;
+      stroke-width: 1.5;
+    }
+
+    .compose {
+      fill: #f7faff;
+      stroke: #a9bedb;
+      stroke-width: 1.5;
+      stroke-dasharray: 6 5;
+    }
+
+    .card {
+      --card-fill: #fff;
+      --card-border: #b7c8de;
+    }
+
+    .card rect {
+      fill: var(--card-fill);
+      stroke: var(--card-border);
+      stroke-width: 1.5;
+    }
+
+    .application {
+      --card-fill: #eff7ff;
+      --card-border: #9dc6e9;
+    }
+
+    .storage {
+      --card-fill: #eef9f5;
+      --card-border: #a8d5c7;
+    }
+
+    .model {
+      --card-border: #cbbbf0;
+    }
+
+    .divider {
+      stroke: #e6deef;
+    }
+
+    .connector {
+      fill: none;
+      stroke: #52657e;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      marker-end: url(#arrow);
+    }
+
+    .protocol {
+      fill: #344760;
+      font-size: 15px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    .purpose {
+      fill: #42536b;
+      font-size: 14px;
+      text-anchor: middle;
+    }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 640"
+       role="img" aria-labelledby="graph-title graph-description">
+    <title id="graph-title">Architektura wdrożeniowa systemu analizy sentymentu</title>
+    <desc id="graph-description">
+      Na AWS EC2 Docker Compose uruchamia Caddy, aplikację FastAPI, PostgreSQL
+      i Qdrant. Przeglądarka łączy się z Caddy po HTTPS, a Caddy przekazuje
+      ruch do FastAPI po HTTP. Aplikacja używa PostgreSQL do zapisu danych,
+      Qdrant do wyszukiwania wektorowego oraz Cyfronetu lub Ollamy do oceny
+      fragmentów dokumentów przez model językowy.
+    </desc>
+    <defs>
+      <marker id="arrow" viewBox="0 0 12 12" markerWidth="12" markerHeight="12"
+              refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M2 2l8 4-8 4" fill="none" stroke="#52657e"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+
+    <!-- https://thesvg.org/icon/aws-amazon-ec2 and https://github.com/gilbarbara/logos/blob/main/logos/aws.svg -->
+    <g>
+      <title>AWS EC2 — serwer wdrożeniowy</title>
+      <rect class="host" x="321" y="34" width="701" height="572" rx="24"/>
+      <image href="architecture-logos/aws-ec2.svg" x="344" y="44" width="40" height="40"/>
+      <image href="architecture-logos/aws.svg" x="394" y="48" width="50" height="34"/>
+    </g>
+
+    <!-- https://github.com/docker/compose/blob/v1/logo.svg and https://github.com/gilbarbara/logos/blob/main/logos/docker.svg -->
+    <g>
+      <title>Docker Compose — uruchamia kontenery i łączy je w sieć</title>
+      <rect class="compose" x="343" y="94" width="657" height="490" rx="18"/>
+      <image href="architecture-logos/docker-compose.svg" x="363" y="105" width="59" height="59"/>
+      <image href="architecture-logos/docker.svg" x="430" y="112" width="114" height="44"/>
+    </g>
+
+    <path class="connector" d="M210 297h148"/>
+    <text class="protocol" x="264" y="283">REST / HTTPS</text>
+
+    <path class="connector" d="M539 297h85"/>
+    <text class="protocol" x="582" y="265">HTTP</text>
+    <text class="purpose" x="582" y="283">Proxy</text>
+
+    <path class="connector" d="M826 297h316"/>
+    <text class="protocol" x="1083" y="282">HTTP / HTTPS</text>
+    <text class="purpose" x="1083" y="319">Ocena sentymentu</text>
+
+    <path class="connector" d="M681 368v39q0 8-8 8H547q-8 0-8 8v22"/>
+    <text class="protocol" x="607" y="386">SQL / TCP</text>
+    <text class="purpose" x="607" y="403">Oceny, wyniki i tezy</text>
+
+    <path class="connector" d="M778 368v39q0 8 8 8h79q8 0 8 8v22"/>
+    <text class="protocol" x="851" y="386">REST / HTTP</text>
+    <text class="purpose" x="851" y="403">Wektory fragmentów</text>
+
+    <!-- https://tabler.io/icons/icon/browser -->
+    <g class="card" transform="translate(24 228)">
+      <title>Przeglądarka — interfejs użytkownika</title>
+      <rect width="178" height="138" rx="16"/>
+      <image href="architecture-logos/browser.svg" x="53" y="33" width="72" height="72"/>
+    </g>
+
+    <!-- https://github.com/caddyserver/website/blob/master/src/resources/images/logo-light.svg -->
+    <g class="card" transform="translate(366 228)">
+      <title>Caddy — terminacja TLS i przekazywanie ruchu do aplikacji</title>
+      <rect width="165" height="138" rx="16"/>
+      <image href="architecture-logos/caddy.svg" x="16" y="44" width="133" height="50"/>
+    </g>
+
+    <!-- https://commons.wikimedia.org/wiki/File:FastAPI_logo.svg -->
+    <g class="card application" transform="translate(632 228)">
+      <title>FastAPI — WWW i REST API, analiza i personalizacja</title>
+      <rect width="186" height="138" rx="16"/>
+      <image href="architecture-logos/fastapi.svg" x="15" y="44" width="156" height="50"/>
+    </g>
+
+    <!-- https://cyfronet.pl/pl/about-us/resources-and-branding and https://devicons.io/icons/ollama/ -->
+    <g class="card model" transform="translate(1150 200)">
+      <title>Ocena sentymentu przez API zgodne z OpenAI: zdalny Cyfronet lub lokalna Ollama</title>
+      <rect width="226" height="194" rx="16"/>
+      <path class="divider" d="M24 97h178"/>
+      <image href="architecture-logos/cyfronet.svg" x="45" y="14" width="136" height="68"/>
+      <image href="architecture-logos/ollama.svg" x="49" y="81" width="128" height="128"/>
+    </g>
+
+    <!-- https://commons.wikimedia.org/wiki/File:Postgresql_elephant.svg -->
+    <g class="card storage" transform="translate(422 453)">
+      <title>PostgreSQL — przechowuje dokumenty, oceny, wyniki i tezy inwestycyjne</title>
+      <rect width="234" height="120" rx="16"/>
+      <image href="architecture-logos/postgresql.svg" x="81" y="24" width="72" height="72"/>
+    </g>
+
+    <!-- https://qdrant.tech/brand-resources/ -->
+    <g class="card storage" transform="translate(756 453)">
+      <title>Qdrant — przechowuje wektory fragmentów i wyszukuje podobne fragmenty</title>
+      <rect width="234" height="120" rx="16"/>
+      <image href="architecture-logos/qdrant.svg" x="35" y="32" width="164" height="56"/>
+    </g>
+  </svg>
+</body>
+</html>
