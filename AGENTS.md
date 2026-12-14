@@ -10,9 +10,9 @@
 
 ## Branch Workflow
 
-- `develop` is the protected integration branch for the core API flow and thesis-system backbone.
-- Start related feature branches from `develop` and merge reviewed work back into `develop`, not directly into `main`.
-- Merge `develop` into `main` only as an intentional release or milestone integration.
+- `main` is the default branch and the integration branch.
+- Start feature branches from the latest `origin/main` and target pull requests at `main`.
+- Follow branch protection and required review and CI checks before merging.
 
 ## Structure
 
