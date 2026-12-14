@@ -214,6 +214,54 @@ scoring and aggregation. Preparation alone produces no new prediction, and its
 newer run does not hide an existing prediction. The browser still exposes the
 combined batch action until FEAT-034 adds separate controls.
 
+## Financial Evidence Search And Ranking
+
+Prediction reads now search for evidence about financial performance, revenue,
+profitability, cash flow, guidance, risks and opportunities. The company/date API
+supplies this objective automatically; there is no typed-question field. Compatible
+vector search supplies up to 64 candidates, a pinned local model reranks the
+original passages, and up to 10 sources are displayed. Plain and contextual
+encodings are both supported, with exact encoding compatibility checks.
+
+Provision the model once outside the application repository, before serving:
+
+```bash
+mkdir -p ../sentimentAI-data/models
+uv run python -m scripts.prepare_evidence_reranker ../sentimentAI-data/models/financial-evidence-v1
+```
+
+Set these runtime variables and restart the application:
+
+```dotenv
+EVIDENCE_RANKING=enabled
+EVIDENCE_RERANKER_PATH=../sentimentAI-data/models/financial-evidence-v1
+EVIDENCE_CANDIDATE_LIMIT=64
+EVIDENCE_DISPLAY_LIMIT=10
+```
+
+For Compose, use `EVIDENCE_RERANKER_PATH=/data/models/financial-evidence-v1`.
+The host data root is already mounted read-only as `/data`. The preparation CLI
+requires network access; prediction requests load verified local files only.
+`EVIDENCE_RANKING=disabled` selects the original presentation baseline.
+
+The response's `evidence` array contains selected original quotations, with any
+generated descriptions still separate. Inspect
+`run_metadata.evidence_ranking` for the objective, model/tokenizer identities,
+candidate relevance scores, duplicate decisions, final IDs and `fallback_reason`.
+Similarity and reranker scores are relevance signals, not sentiment or financial
+importance. Missing models, input overflow, incompatible vectors and provider
+failures retain the original importance/recency evidence order and record why.
+
+Ranking never changes the underlying sentiment, confidence, aggregation inputs
+or stored snapshots. Each distinct ranking artifact participates in the prediction
+identity, so a failed retrieval or changed ranking configuration preserves the
+earlier presentation in history. History reads saved results without performing
+search again. Unverifiable legacy runs retain their original ordering.
+
+See [FEAT-033 delivery](FEAT_033_DELIVERY.md) and
+[decision 0024](../decisions/0024-financial-evidence-ranking.md) for the model,
+conservative duplicate policy, budgets and source-linked readiness limitations.
+
 ## Run Records And Failure Evidence
 
 Batches record ingestion, indexing, scoring, aggregation, and exclusion-sync

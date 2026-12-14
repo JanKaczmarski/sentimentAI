@@ -34,6 +34,7 @@ from sentiment_system.adapters.outbound.persistence.postgres import (
     PostgresSnapshotRepository,
     PostgresUserAccountRepository,
 )
+from sentiment_system.adapters.outbound.reranking import LocalEvidenceReranker
 from sentiment_system.adapters.outbound.sources.cached import CachedCorpusDocumentSource
 from sentiment_system.adapters.outbound.sources.fixtures import FixtureDocumentSource
 from sentiment_system.adapters.outbound.vector.in_memory import InMemoryVectorStore
@@ -64,6 +65,7 @@ from sentiment_system.application.use_cases.ingest_company_documents import Inge
 from sentiment_system.application.use_cases.ingest_documents import IngestDocuments
 from sentiment_system.application.use_cases.ingest_fixture_communication import IngestFixtureCommunication
 from sentiment_system.application.use_cases.manage_investment_theses import ManageInvestmentTheses
+from sentiment_system.application.use_cases.rank_prediction_evidence import RankPredictionEvidence
 from sentiment_system.application.use_cases.run_batch import RunBatch
 from sentiment_system.application.use_cases.score_chunks import ScoreChunks
 from sentiment_system.application.use_cases.synchronize_chunk_exclusions import SynchronizeChunkExclusions
@@ -77,6 +79,7 @@ from sentiment_system.bootstrap.config import (
     build_llm_scorer,
 )
 from sentiment_system.bootstrap.context import budget_factory, build_contextualizer
+from sentiment_system.bootstrap.evidence_ranking import EvidenceRankingConfig
 from sentiment_system.domain.research import FINAL_CORPUS_VERSION
 
 
@@ -108,6 +111,7 @@ class ApplicationContainer:
     ingest_company_documents: IngestCompanyDocuments | None = None
     chunk_derivation_repository: ChunkDerivationRepository | None = None
     context_repository: ContextRepository | None = None
+    rank_prediction_evidence: RankPredictionEvidence | None = None
 
 
 _POC_DOCUMENTS = (
@@ -258,6 +262,23 @@ def build_container() -> ApplicationContainer:
         chunk_score_repository,
         snapshot_repository,
     )
+    ranking = EvidenceRankingConfig.from_env()
+    rank_prediction_evidence = (
+        RankPredictionEvidence(
+            document_repository,
+            chunk_repository,
+            chunk_score_repository,
+            embedding_provider,
+            vector_store,
+            LocalEvidenceReranker(ranking.model_path),
+            embedding_configuration=embedding_configuration,
+            fingerprint=index_chunks.chunk_fingerprint,
+            candidate_limit=ranking.candidate_limit,
+            display_limit=ranking.display_limit,
+        )
+        if ranking.enabled
+        else None
+    )
     return ApplicationContainer(
         account_repository=account_repository,
         create_account=CreateAccount(account_repository),
@@ -270,6 +291,7 @@ def build_container() -> ApplicationContainer:
         document_repository=document_repository,
         chunk_repository=chunk_repository,
         context_repository=context_repository,
+        rank_prediction_evidence=rank_prediction_evidence,
         chunk_derivation_repository=chunk_derivation_repository,
         chunk_score_repository=chunk_score_repository,
         snapshot_repository=snapshot_repository,
@@ -284,6 +306,7 @@ def build_container() -> ApplicationContainer:
             snapshot_repository,
             prediction_repository,
             experiment_run_repository,
+            evidence_ranker=rank_prediction_evidence,
         ),
         list_prediction_history=ListPredictionHistory(account_repository, prediction_repository),
         ingest_fixture_communication=IngestFixtureCommunication(document_repository, chunk_repository),
