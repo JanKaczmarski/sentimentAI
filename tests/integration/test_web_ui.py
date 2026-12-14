@@ -27,7 +27,7 @@ def test_ui_serves_page_and_same_origin_assets() -> None:
     assert 'id="session-modal"' in page.text
     assert 'id="account-form"' in page.text
     assert 'id="connect-key-form"' in page.text
-    assert 'src="/ui/app.js?v=10"' in page.text
+    assert 'src="/ui/app.js?v=11"' in page.text
     assert script.status_code == 200
     assert "sessionStorage" in script.text
     assert "/user/account" in script.text

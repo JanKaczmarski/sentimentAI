@@ -52,7 +52,7 @@ jobs:
       - name: Trigger Git pull and Docker rebuild via AWS SSM
         id: ssm
         run: |
-          INNER=$(printf 'set -euo pipefail; cd /opt/sentiment-system; git fetch origin %q; git checkout -B %q origin/%q; docker compose -f compose.yaml -f infra/deploy/compose.deploy.yaml up --build -d --no-deps --wait app; git rev-parse --short HEAD; docker ps --format "table {{.Names}}\t{{.Status}}"' "$DEPLOY_REF" "$DEPLOY_REF" "$DEPLOY_REF")
+          INNER=$(printf 'set -euo pipefail; cd /opt/sentiment-system; git fetch origin %q; git checkout -B %q origin/%q; docker compose -f compose.yaml -f infra/deploy/compose.deploy.yaml up --build -d --wait app prometheus grafana caddy; git rev-parse --short HEAD; docker ps --format "table {{.Names}}\t{{.Status}}"' "$DEPLOY_REF" "$DEPLOY_REF" "$DEPLOY_REF")
           CMD=$(printf 'su - ubuntu -c %q' "$INNER")
           PARAMS=$(jq -nc --arg cmd "$CMD" '{commands: [$cmd]}')
 
