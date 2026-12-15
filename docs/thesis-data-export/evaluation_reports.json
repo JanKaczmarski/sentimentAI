@@ -1,0 +1,7 @@
+{
+  "exported_at_utc": "2026-12-15T07:52:00.829014Z",
+  "row_count": 0,
+  "has_held_out_evaluation_reports": false,
+  "note": "No saved market-evaluation reports exist in PostgreSQL table evaluation_reports. Frozen price coverage in sentimentAI-data alone is not a market-performance result.",
+  "reports": []
+}
