@@ -1,0 +1,281 @@
+{
+  "exported_at_utc": "2026-12-15T07:52:00.849296Z",
+  "export_type": "instant_snapshot",
+  "source": "http://prometheus:9090/api/v1/query",
+  "queries": {
+    "sentiment_http_requests_total": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "sentiment_http_requests_total",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "method": "GET",
+            "route": "/health",
+            "status": "200"
+          },
+          "value": [
+            1797321123.626,
+            "7051"
+          ]
+        }
+      ]
+    },
+    "sentiment_http_request_duration_seconds_bucket": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "0.005",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "6990"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "0.01",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7034"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "0.025",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "0.05",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "0.1",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "0.25",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "0.5",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "1.0",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "2.5",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "5.0",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "15.0",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "60.0",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        },
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_bucket",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "le": "+Inf",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.635,
+            "7051"
+          ]
+        }
+      ]
+    },
+    "sentiment_http_request_duration_seconds_sum": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_sum",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.639,
+            "6.218391299044015"
+          ]
+        }
+      ]
+    },
+    "sentiment_http_request_duration_seconds_count": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "sentiment_http_request_duration_seconds_count",
+            "instance": "app:8000",
+            "job": "sentiment-system",
+            "method": "GET",
+            "route": "/health"
+          },
+          "value": [
+            1797321123.642,
+            "7051"
+          ]
+        }
+      ]
+    },
+    "process_resident_memory_bytes{job=\"sentiment-system\"}": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "process_resident_memory_bytes",
+            "instance": "app:8000",
+            "job": "sentiment-system"
+          },
+          "value": [
+            1797321123.644,
+            "42246144"
+          ]
+        }
+      ]
+    },
+    "process_cpu_seconds_total{job=\"sentiment-system\"}": {
+      "resultType": "vector",
+      "result": [
+        {
+          "metric": {
+            "__name__": "process_cpu_seconds_total",
+            "instance": "app:8000",
+            "job": "sentiment-system"
+          },
+          "value": [
+            1797321123.646,
+            "170.9"
+          ]
+        }
+      ]
+    }
+  }
+}
