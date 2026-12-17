@@ -1,0 +1,15 @@
+{
+  "_bundle_metadata": {
+    "screenshot": "07-no-prepared-result.png",
+    "captured_at_utc": "2026-12-17T12:06:57Z",
+    "company": "V",
+    "as_of": "2026-09-15",
+    "source_scope": "frozen",
+    "http_status": 404,
+    "note": "No prediction was persisted on HTTP 404; demonstrates FEAT-038 strict exact-date run availability with no older-run fallback."
+  },
+  "response": {
+    "detail": "prediction snapshots unavailable"
+  },
+  "ui_message": "prediction snapshots unavailable"
+}
