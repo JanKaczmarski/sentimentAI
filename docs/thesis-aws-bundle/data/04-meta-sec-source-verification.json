@@ -1,0 +1,43 @@
+{
+  "_bundle_metadata": {
+    "screenshot": "04-meta-sec-source.png",
+    "paired_ui_screenshot": "03-meta-negative-evidence.png",
+    "captured_at_utc": "2026-12-17T12:28:30Z",
+    "linked_prediction_file": "data/03-meta-balanced-prediction.json.gz",
+    "prediction_id": "9126ba5d455d48c6291d796c55706fab0b50a0ebc3ca330f31b4d25953753d95",
+    "run_id": "8db656f0-4824-4258-9aa3-9ed34c013a57",
+    "visual_callout_note": "Exact verbatim substring highlighted inline with yellow background (#FEF08A, zero layout alteration) directly inside the live public SEC EDGAR HTML; captured at 1060px viewport width @2x for A4 legibility."
+  },
+  "sec_filing": {
+    "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026050705/meta-20260630.htm",
+    "cik": "0001326801",
+    "accession_number": "0001628280-26-050705",
+    "form_type": "10-Q",
+    "period_of_report": "2026-06-30",
+    "sec_file_last_modified_edgar_et": "2026-07-29 18:58:51",
+    "published_at_in_corpus": "2026-07-30",
+    "filing_page_number_shown": 54,
+    "matched_section": "Part II, Item 1 — Legal Proceedings (page 54); the identical passage also appears verbatim in Part I, Item 1 — Note 9. Commitments and Contingencies (page 24)",
+    "matched_section_headings": [
+      "PART II\u2014OTHER INFORMATION",
+      "Item 1. Legal Proceedings"
+    ],
+    "dom_match_found": true,
+    "exact_verbatim_substring_match": true,
+    "matched_sec_paragraph": "various state courts around the country. Trial in the first of the personal injury cases began on January 27, 2026 in Judicial Council Coordination Proceeding No. 5255 pending in Los Angeles County California Superior Court. On March 25, 2026, a jury returned a verdict in the first bellwether trial and awarded $6 million in compensatory and punitive damages between us and YouTube, allocated 70% to us and 30% to YouTube. We have filed a notice of appeal. The second user bellwether trial was scheduled to begin on July 27, 2026. The plaintiff moved to dismiss the case and vacate the trial date, which the court has granted. The next two user bellwether trials are scheduled to begin on October 28, 2026. Trial in the first of the state attorneys general cases began on February 2, 2026 in the First Judicial District Court of New Mexico, in a case brought by the New Mexico Attorney General. On March 24, 2026, a jury returned a verdict against us and ordered that we pay a civil penalty of $375 million. A bench trial on the New Mexico Attorney General's public nuisance claim and request for injunctive relief was held in May 2026. Following that trial, the New Mexico Attorney General is seeking $953 million in abatement costs and a broad set of injunctive terms, which include requests for extensive changes to the manner in which we provide our services in New Mexico. The court has not yet issued a decision. Trials in other state attorneys general cases are currently scheduled or expected to be scheduled in the second half of 2026 or in 2027. Trial in the Tennessee Attorney General's case began on July 20, 2026. In the multidistrict litigation (In re Social Media Adolescent Addiction Product Liability Personal Injury Litigation), trial is scheduled to begin on August 12, 2026, for the first trial for the state attorneys general that have filed state and federal claims. This trial relates to claims asserted by four states and a federal claim for disgorgement asserted by all 29 state attorneys general who have sued in the multidistrict litigation. In the multidistrict litigation (In re Social Media Adolescent Addiction Product Liability Personal Injury Litigation), we entered into a settlement to resolve the first school district bellwether case in May 2026. The next school district bellwether case is scheduled for trial in February 2027. Across the cases described above, the damages, disgorgement, or penalties that plaintiffs have indicated they could seek range widely in amount, including in certain cases up to more than a trillion dollars. Plaintiffs in these matters are also seeking varied injunctive relief, including in some cases extensive changes to our business practices or the manner in which we provide our services and third-party oversight. In addition, beginning in November 2024, counsel for over two hundred thousand individual claimants have sent mass arbitration demands relating to \"social media addiction\" and related harms allegedly caused by Instagram."
+  },
+  "chunk_metadata": {
+    "chunk_id": "derived:META:sec:0001628280-26-050705:d807c0718622e9ac8b06b2c3b759326109444b433ef14828444aba891dbcea38:sec-form-aware-v2:e865200f447e03ceba7663352e1359ae82833830f93e2f7c72cc877723d2bb66:reviewed:7fbe7e1686cd924e385f248dfb75a3b6ca55b975f8e691e941f4870f4b0eafd9",
+    "document_id": "derived:META:sec:0001628280-26-050705:d807c0718622e9ac8b06b2c3b759326109444b433ef14828444aba891dbcea38:sec-form-aware-v2:e865200f447e03ceba7663352e1359ae82833830f93e2f7c72cc877723d2bb66",
+    "source_type": "sec",
+    "published_at": "2026-07-30",
+    "negative_filter_rank_1based": 1,
+    "sentiment_label": "NEGATIVE",
+    "sentiment_score": 0.05,
+    "sentiment_confidence": 0.98,
+    "importance_score": 0.92,
+    "generated_context_ai_context": "",
+    "context_id": "",
+    "exact_excerpt": "The next two user bellwether trials are scheduled to begin on October 28, 2026. Trial in the first of the state attorneys general cases began on February 2, 2026 in the First Judicial District Court of New Mexico, in a case brought by the New Mexico Attorney General. On March 24, 2026, a jury returned a verdict against us and ordered that we pay a civil penalty of $375 million. A bench trial on the New Mexico Attorney General's public nuisance claim and request for injunctive relief was held in May 2026. Following that trial, the New Mexico Attorney General is seeking $953 million in abatement costs and a broad set of injunctive terms, which include requests for extensive changes to the manner in which we provide our services in New Mexico."
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "deployment": {
+    "git_commit": "e5240f89c45de7a159a2dd7f63a59e302d05d11b",
+    "git_short": "e5240f8",
+    "thesis_baseline_commit": "d996f7e",
+    "app_image_id": "sha256:5d2932766341b2af1f81ad51fb8d5ef3fe996f2346fabeebe53d3180c70d177e",
+    "app_image_created_utc": "2026-12-14T11:24:45.174301409Z",
+    "monitoring_images": {
+      "prometheus": "prom/prometheus:v2.54.1",
+      "grafana": "grafana/grafana:11.2.0"
+    },
+    "runtime_flags": {
+      "APP_ENV": "research",
+      "LLM_BACKEND": "cyfronet",
+      "CYFRONET_LLM_MODEL": "google/gemma-4-31B",
+      "EMBEDDING_BACKEND": "local",
+      "EMBEDDING_MODEL": "BAAI/bge-small-en-v1.5",
+      "CHUNKING_VARIANT": "native",
+      "RAG_VARIANT": "standard",
+      "CONTEXT_ENABLED": false,
+      "EVIDENCE_RANKING": "enabled",
+      "EVIDENCE_RERANKER_PATH": "",
+      "EVIDENCE_CANDIDATE_LIMIT": 64,
+      "EVIDENCE_DISPLAY_LIMIT": 10
+    }
+  },
+  "captures": {
+    "01-visa-workbench.png": {
+      "captured_at_utc": "2026-12-17T11:59:04Z",
+      "prediction_id": "86b088ef76b797f273db5c9fa400c54b1fda247804bdecfbbddb04645e83a68c",
+      "run_id": "0523a509-5618-450d-9df8-d24d8795fcce"
+    },
+    "03-meta-negative-evidence.png": {
+      "captured_at_utc": "2026-12-17T11:57:23Z",
+      "prediction_id": "9126ba5d455d48c6291d796c55706fab0b50a0ebc3ca330f31b4d25953753d95",
+      "run_id": "8db656f0-4824-4258-9aa3-9ed34c013a57"
+    },
+    "05-audit-trail.png": {
+      "captured_at_utc": "2026-12-17T11:59:04Z",
+      "linked_prediction_file": "data/01-visa-balanced-prediction.json.gz",
+      "prediction_id": "86b088ef76b797f273db5c9fa400c54b1fda247804bdecfbbddb04645e83a68c",
+      "run_id": "0523a509-5618-450d-9df8-d24d8795fcce"
+    },
+    "02a-visa-risk-low.png": {
+      "captured_at_utc": "2026-12-17T12:04:40Z",
+      "clip_css_px": {
+        "x": 148,
+        "y": 54,
+        "width": 1064,
+        "height": 681.0
+      },
+      "prediction_id": "a02488fd621a0c58794e15dd72e6f34d7a03c24ef542d350a41f2a9e27b44cad",
+      "run_id": "0523a509-5618-450d-9df8-d24d8795fcce"
+    },
+    "01b-visa-financial-table.png": {
+      "captured_at_utc": "2026-12-17T12:04:41Z",
+      "clip_css_px": {
+        "x": 167,
+        "y": 728.0,
+        "width": 1026,
+        "height": 890.9
+      },
+      "chunk_id": "derived:V:sec:0001403161-26-000079:524d5ba4d78c8ba2bc74d04c7878d964abe651b0d5be3747e7e9968418688166:sec-form-aware-v2:2f91172d9a09780859be6a71119691d0dae5167cf4b03f0fadd6f983541e4016:reviewed:a1ab777dd92ae28a91ed7d589a017b24e384d8bf6f1d1566fd84468a6d25075b"
+    },
+    "02b-visa-risk-medium.png": {
+      "captured_at_utc": "2026-12-17T12:06:51Z",
+      "clip_css_px": {
+        "x": 148,
+        "y": 54,
+        "width": 1064,
+        "height": 681.0
+      },
+      "prediction_id": "ea74629a740c2fba33633faeea2774778d8853006780946052b38eb9a9472fae",
+      "run_id": "0523a509-5618-450d-9df8-d24d8795fcce"
+    },
+    "06-advanced-saved-profiles.png": {
+      "captured_at_utc": "2026-12-17T12:06:54Z",
+      "saved_profiles_count": 2
+    },
+    "07-no-prepared-result.png": {
+      "captured_at_utc": "2026-12-17T12:06:57Z",
+      "http_status": 404,
+      "ui_message": "prediction snapshots unavailable"
+    },
+    "08-grafana-observability.png": {
+      "captured_at_utc": "2026-12-17T12:51:03Z",
+      "grafana_window_from_utc": "2026-12-17T11:37:15Z",
+      "grafana_window_to_utc": "2026-12-17T12:07:15Z",
+      "note": "Monitoring feature merged in PR #68 (commit e5240f8, newer than thesis baseline d996f7e).",
+      "clip_css_px": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 1360.0,
+        "height": 748.0
+      }
+    },
+    "04-meta-sec-source.png": {
+      "captured_at_utc": "2026-12-17T12:28:30Z",
+      "viewport_css_px": {
+        "width": 1060,
+        "height": 940,
+        "scale": 2
+      },
+      "clip_css_px": {
+        "x": 0.0,
+        "y": 250.7,
+        "width": 1060.0,
+        "height": 419.0
+      },
+      "dom_match_found": true,
+      "exact_verbatim_substring_match": true,
+      "headings": [
+        "Legal Proceedings",
+        "Item 1.",
+        "Item 1.Legal Proceedings",
+        "PART II\u2014OTHER INFORMATION",
+        "Item 4.",
+        "Item 4.Controls and Procedures"
+      ],
+      "sec_file_last_modified_edgar_et": "2026-07-29 18:58:51"
+    }
+  }
+}
