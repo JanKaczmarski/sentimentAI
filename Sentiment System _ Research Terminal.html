@@ -1,0 +1,3392 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Local research terminal for the Sentiment System API">
+    <title>Sentiment System | Research Terminal</title>
+    <link rel="stylesheet" href="Sentiment%20System%20_%20Research%20Terminal_files/styles_EBml.css">
+  </head>
+  <body class="terminal-page">
+    <header class="terminal-header">
+      <a class="terminal-logo" href="http://localhost:8000/ui/">SENTIMENT//SYS</a>
+      <nav aria-label="Terminal navigation">
+        <a class="active" href="#prediction-title">RESEARCH</a>
+        <a href="#thesis-title">INVESTOR BRIEF</a>
+        <a href="#account-title">ACCESS</a>
+      </nav>
+      <p id="connection-state" class="status-pill ready">Session connected</p>
+    </header>
+
+    <main class="terminal-layout">
+      <aside class="terminal-watchlist">
+        <div class="terminal-pane-title">
+          <span>CACHED UNIVERSE / 07</span>
+          <span>LOCAL</span>
+        </div>
+        <a class="terminal-ticker active" href="#prediction-title">
+          <strong>META</strong><span>READY</span><small>META PLATFORMS</small>
+        </a>
+        <a class="terminal-ticker" href="#prediction-title">
+          <strong>CRM</strong><span>READY</span><small>SALESFORCE</small>
+        </a>
+        <a class="terminal-ticker" href="#prediction-title">
+          <strong>V</strong><span>READY</span><small>VISA INC.</small>
+        </a>
+        <a class="terminal-ticker" href="#prediction-title">
+          <strong>DIS</strong><span>READY</span><small>THE WALT DISNEY COMPANY</small>
+        </a>
+        <a class="terminal-ticker" href="#prediction-title">
+          <strong>WHR</strong><span>READY</span><small>WHIRLPOOL CORP.</small>
+        </a>
+        <a class="terminal-ticker" href="#prediction-title">
+          <strong>T</strong><span>READY</span><small>AT&amp;T INC.</small>
+        </a>
+        <a class="terminal-ticker" href="#prediction-title">
+          <strong>AMAT</strong><span>READY</span><small>APPLIED MATERIALS</small>
+        </a>
+        <p class="terminal-watch-footer">SELECT A TICKER IN THE QUERY BAR TO RUN CACHED RESEARCH.</p>
+      </aside>
+
+      <section class="terminal-workspace" aria-labelledby="prediction-title">
+        <form id="batch-form" class="terminal-commandbar">
+          <label class="terminal-company-field">
+            <span>&gt;_</span>
+            <input id="batch-company" name="company" value="AMAT" list="research-companies" maxlength="10" autocomplete="off" aria-label="Research company" required="">
+            <datalist id="research-companies">
+              <option value="META"></option>
+              <option value="CRM"></option>
+              <option value="V"></option>
+              <option value="DIS"></option>
+              <option value="WHR"></option>
+              <option value="T"></option>
+              <option value="AMAT"></option>
+            </datalist>
+          </label>
+          <label class="terminal-date-field">
+            <span>AS-OF</span>
+            <input id="batch-as-of" name="as_of" type="date" aria-label="As-of date" required="" value="2026-10-29">
+          </label>
+          <button id="batch-submit" type="submit">RUN RESEARCH</button>
+          <p id="batch-message" class="message success" role="status" aria-live="polite">Batch complete: 26 document(s), 1068 scored chunk(s).</p>
+        </form>
+
+        <section class="terminal-instrument">
+          <div>
+            <p class="terminal-eyebrow">RESEARCH OUTPUT / LOCAL PIPELINE</p>
+            <h1 id="prediction-title">Sentiment<br>research terminal</h1>
+            <p class="terminal-instrument-copy">Run a source-to-prediction workflow for an approved company, then inspect the personalized evidence trace.</p>
+          </div>
+          <div class="terminal-instrument-status" aria-hidden="true">
+            <span>OUTPUT</span>
+            <strong>STANDBY</strong>
+            <i></i>
+          </div>
+        </section>
+
+        <section id="prediction-placeholder" class="terminal-placeholder" aria-label="Pending research output" hidden="">
+          <div class="terminal-placeholder-mark">//</div>
+          <div>
+            <p class="terminal-eyebrow">AWAITING QUERY</p>
+            <h2>Research has no<br>active snapshot.</h2>
+          </div>
+          <p>Choose a company and as-of date above. The result will combine cached source scoring with your saved Investment Thesis.</p>
+        </section>
+
+        <section id="prediction-card" class="prediction-card" aria-labelledby="prediction-snapshot-title">
+          <header class="terminal-result-header">
+            <div>
+              <p class="terminal-eyebrow">RESEARCH OUTPUT / COMPLETE</p>
+              <h2 id="prediction-snapshot-title">Prediction snapshot</h2>
+            </div>
+            <span id="prediction-run-id" class="run-id">Run c74bc3c7-6cc7-4c3a-834d-e6618f4e874d</span>
+          </header>
+          <div class="prediction-grid">
+            <div class="prediction-stat">
+              <span>BASE SENTIMENT</span>
+              <strong id="prediction-base">POSITIVE · 0.86</strong>
+            </div>
+            <div class="prediction-stat prediction-stat-highlight">
+              <span>PERSONALIZED</span>
+              <strong id="prediction-personalized">POSITIVE · 0.86</strong>
+            </div>
+            <div class="prediction-stat">
+              <span>CONFIDENCE</span>
+              <strong id="prediction-confidence">91%</strong>
+            </div>
+          </div>
+          <div id="prediction-message" class="message success" role="status" aria-live="polite">Prediction ready.</div>
+          <div class="terminal-evidence-heading">
+            <span>TOP EVIDENCE / THESIS-WEIGHTED</span>
+            <span>EXCERPTS FROM THE RESEARCH TRACE</span>
+          </div>
+          <div id="prediction-evidence" class="evidence-list">
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 90%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>I’m pleased to share that Applied delivered another quarter of double-digit sequential and year-over-
+year growth in revenue, operating profit and non-GAAP earnings per share. Fiscal Q3 also marks our
+13th consecutive quarter of year-over-year gross margin expansion, which demonstrates how we are
+benefiting from the tremendous value our products and services bring to our customers and the entire
+AI ecosystem. Our fiscal Q4 guidance demonstrates continued strong year-over-year momentum, and
+in the second half of the calendar year, we expect particularly strong growth in DRAM as well as
+leading-edge foundry-logic, and the advanced packaging for both.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 90%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>These are areas where Applied has strong market
+leadership today and a high-value pipeline of next-generation products providing us with an
+exceptionally strong foundation for sustained, multi-year revenue and profit growth. Finally, through
+EPIC, our advanced services portfolio, and rapid AI adoption across our operations, we are
+transforming how we work with customers, partners and inside Applied Materials—driving higher
+velocity, improving value capture, and efficiently scaling the company as the industry grows. Brice, over to you.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 90%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>Semiconductors are the heart of the AI technology stack and as AI adoption accelerates, we see
+industry revenues potentially reaching $1 trillion in 2026. Our inflection-focused innovation strategy is
+generating an expansive pipeline of higher value products that are extending Applied’s leadership in
+leading-edge logic, memory and advanced packaging, and enabling us to grow our semiconductor
+business more than 20% in 2026. And, we are driving deeper co-innovation engagements with our
+customers to enable energy-efficient AI architecture inflections, and accelerate the transfer of new
+technologies into high-volume manufacturing.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>Together, we expect
+these areas to represent around 80% of wafer fab equipment growth in 2026 and 2027. These three
+areas are also where Applied has strong leadership positions, where we identified key AI inflections
+early, and where we’ve shifted our investments to build an innovative pipeline of next-generation
+solutions. In the past quarter alone, we have announced six new products including our CenturaTM PrimeTM
+epitaxy system designed specifically for high-performance DRAM, ProducerTM AvilaTM that enables
+higher performance and higher layer count high-bandwidth memory, NokotaTM VMaxTM, our next-
+generation plating system, and OptaTM Quad CMP for advanced packaging, and two new eBeam
+systems, also for advanced packaging, that expand on our eBeam leadership in the front-end.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Q3 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | AUGUST 13, 2026
+PAGE | 3 APPLIED MATERIALS EXTERNAL
+Advanced packaging is one of the most important areas for AI compute innovation and we see very
+strong multi-year growth for Applied. Applied is the overall leader in this market, with strong positions in
+high-bandwidth memory and 3D chiplet-stacking, and we now expect our overall packaging revenues to
+grow more than 70% in calendar 2026. We are also well positioned for future packaging inflections, as the industry moves to new architectures
+and larger-size panel formats.</p>
+      </article>
+    <details class="evidence-more"><summary><span class="show-more-label">Show more (194)</span><span class="show-less-label">Show less</span></summary>
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.85</span>
+        </div>
+        <p>We have built a broad portfolio of next-generation technologies for panel,
+including digital lithography, deposition, etch, and eBeam review. HOW APPLIED ENABLES THE CAPACITY RACE
+In the global race to add semiconductor manufacturing capacity, our customers’ ability to increase yield
+and output in their existing production fabs is incredibly valuable. This creates expanded opportunities
+for Applied to deliver new innovations in three key areas: services, process diagnostics and control, and
+new products that increase wafer output per area of fab space.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Our advanced service solutions enable customers to better optimize performance of their high-volume
+manufacturing operations. We already have more than 37,000 chambers in the field connected to our
+proprietary AIx software capabilities and use AI-powered monitoring, diagnostics and predictive
+analytics. Our advanced services are delivering yield improvements for customers and helping us drive
+higher growth rates in Applied Global Services.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Applied has unique eBeam
+technology and is the leader in this growing market. In parallel, we are introducing new optical
+inspection products which enable us to increase applications share in these markets as well. As a
+result, we expect to grow our process diagnostics and control business more than 50% in calendar
+2026, and we have a strong pipeline of new products that will fuel growth in 2027 and beyond.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Finally, we are developing a new portfolio of ‘output innovation products’ that increase the wafers that
+can be processed per square foot of cleanroom space. One example is our new epitaxy system for
+DRAM, that not only increases device performance but also uses 20% less cleanroom space than our
+earlier products. We have multiple output innovation products in qualification at customer sites that will
+provide significant increases in output per unit area.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>EPIC
+With incredibly strong customer pull for next-generation technology and unprecedented demand for
+semiconductor manufacturing capacity, the value of time to market has never been greater. Our EPIC
+strategy is designed to increase innovation and commercialization velocity by creating earlier and
+deeper engagements with our customers and partners, and co-locating key innovators. For chipmakers,
+EPIC provides much earlier access to Applied’s new product innovations that are at the foundation of
+future AI compute architectures.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>The output from EPIC will be more mature technology, that can deliver
+Q3 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | AUGUST 13, 2026
+PAGE | 4 APPLIED MATERIALS EXTERNAL
+high yields faster in high-volume manufacturing. For Applied, EPIC co-innovation programs will enable
+us to be designed-in to new chip and packaging architecture inflections, increase R&amp;D productivity and
+value sharing, and provide better multi-node visibility to guide our investments and resource allocation. Since our last earnings call, we announced that Broadcom will join EPIC as an innovation partner to
+accelerate development of advanced chip packaging technologies for next-generation AI systems.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We will move the
+first R&amp;D tool into the cleanroom next week, and we are on track to start operations in the coming
+months. SUMMARY
+Before I hand over to Brice, let me briefly summarize. Demand for advanced semiconductors and
+semiconductor equipment continues to strengthen, and as customers find new ways to address
+cleanroom space constraints, we see higher demand for 2026 tool deliveries.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>With support from our
+supply chain, we have again increased our expectations for 2026 revenue, and we are confident we will
+grow faster than the overall market this calendar year. In the race for AI technology leadership, leading-
+edge foundry-logic, DRAM, and advanced packaging have the greatest impact on AI computing
+performance, power efficiency and cost. These are areas where Applied has strong leadership
+positions and an innovative pipeline of next-generation solutions, supporting strong revenue and margin
+growth in 2027 and beyond.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Importantly, many of
+these companies are already generating positive returns on their investments and so are their
+enterprise customers, including Applied. As Gary described, we’re accelerating the pace of new product
+development, increasing revenue, and generating new efficiencies in our support functions. In fact,
+G&amp;A as a percentage of operating expenses has declined to the lowest level in our history.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>And with that introduction, I'd now like to turn the call over to Gary Dickerson. GARY DICKERSON | President and Chief Executive Officer
+Thank you, Mike. In our third fiscal quarter of 2026, Applied Materials delivered another set of record-breaking results,
+including the highest quarter-on-quarter revenue growth in the company’s history.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Customers continue to give us longer visibility than we’ve ever
+had, with some conversations now extending to 2030. These communications are valuable to our
+company and our own supply chain partners who are scaling with us to support our customers’ growth
+forecasts. SCALING FOR FUTURE GROWTH
+During the quarter, we officially opened our newest manufacturing center in Singapore, and combined
+with other expansions worldwide, have nearly doubled our manufacturing space over the past several
+years.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Based on the longer-term demand signals from our customers, we are now taking this further,
+hiring and training new manufacturing and customer support teams so that we have the capacity to
+double our quarterly system output from current levels by 2028. In fact, we added more than 1,500
+people this quarter in worldwide manufacturing and AGS customer support. We are also planning our
+next manufacturing capacity expansion, ensuring we have the option to support further increases in
+demand by 2030.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>More recently, we’ve significantly increased R&amp;D in
+advanced packaging innovations that enable better systems, supplementing our R&amp;D with two small
+acquisitions, and today we’re increasing investments in technologies that enable better fab economics
+as we accelerate ramps and boost output and yields. All of these technologies will be put to work at the
+EPIC Center, where we will co-innovate with our customers and partners to accelerate the AI roadmap. In short, we’ve broadened our focus from making better equipment to enabling better chips and
+systems for AI, and better fab returns for our customers.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>These investments have made us a more
+valuable partner to our customers and enabled us to share in the value we create. Three years ago, we implemented a systematic approach to value-based pricing, and today you can
+see the benefits reflected in our strong revenue growth and gross margins which have increased to
+over 50% for the company and over 55% in Semiconductor Systems. We have higher pricing and
+Q3 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | AUGUST 13, 2026
+PAGE | 6 APPLIED MATERIALS EXTERNAL
+margins in both new and existing products.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We generated record revenue of $9.1 billion, up 15% sequentially
+and 25% year-over-year. Non-GAAP gross margin increased to 50.4%, up 40 basis points sequentially
+and 150 basis points year-over-year. Non-GAAP operating margin expanded to a record 34%, up 190
+basis points sequentially and 330 basis points year-over-year, and we delivered record non-GAAP
+earnings per share of $3.50, which was up 22% sequentially and 41% year-over-year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Last quarter I
+discussed our focus on increasing operating leverage. We grew revenue much faster than spending in
+Q3 on both a sequential and year-over-year basis and drove opex as a percentage of revenue to the
+lowest level in nearly 4 years. SEMICONDUCTOR SYSTEMS
+Turning to the segments, Semiconductor Systems delivered record revenue of $7 billion which was up
+18% sequentially and 27% year-over-year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>The revenue mix was similar to last quarter as capacity
+additions in gate-all-around and FinFET drove record foundry-logic revenue. DRAM revenue, which
+includes HBM packaging, grew by 52% year-over-year to record levels. As we look ahead to the
+second half of the calendar year, we expect a very significant increase in DRAM revenues as our
+customers begin to expand cleanroom capacity.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Looking to our individual materials engineering business units, we had record revenues in deposition in
+Q3, including in PVD, CVD and epitaxy, which is one of our fastest-growing businesses this year. In
+materials modification, we had record sales in thermals and treatments. In materials removal, we had
+record revenue in both etch and CMP.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>The rapid global build
+out of AI infrastructure, combined with Applied’s leadership positions in the most enabling and highest-
+value technologies for AI computing, provide the company with an exceptionally strong foundation for
+multi-year revenue and profit growth. As 2026 has progressed, customers have found new ways to
+address cleanroom space constraints and significantly increased their demand for tool deliveries. In the
+past three months, we have again made upward revisions to our revenue growth forecast for the year,
+and we are confident we will grow faster than the overall market.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>APPLIED GLOBAL SERVICES
+Applied Global Services delivered record revenue of $1.8 billion which was up 22% year-over-year,
+reflecting both subscription services growth and high transactional parts demand. Ramp readiness is a
+major priority, and the team added more than 1,000 customer support engineers. AGS is using AI and
+warehouse automation to grow as efficiently as possible, which is reflected in strong gross margin of
+35.6%, up 180 basis points year-over-year, and operating margin of 30.1%, up 280 basis points year-
+over-year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>For modeling purposes, we now expect Other revenue to be approximately $400 million per quarter on
+average through 2027. We expect non-GAAP gross margin to be ~50.4% in Q4, up 230 basis points
+year-over-year, and we expect non-GAAP operating expenses of around $1.58 billion. As a reminder,
+Q1 of fiscal 2027 will be a 14-week quarter, which will result in a higher-than-average step-up in our Q1
+operating expenses.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Finally, we are modeling a non-GAAP tax rate of around 11%, and a tax rate of
+around 13% in 2027, as we absorb the effect of the global minimum tax. SUMMARY
+In summary, the rapid adoption of AI that we’ve been investing for is driving strong growth and record
+revenue and profitability for Applied Materials. We are enabling better chips, systems and fab returns,
+and systematically sharing in the value we create.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We see continued record performance in the second
+half of the calendar year, with a sizeable increase in DRAM and leading-edge foundry-logic revenue. Based on the unprecedented visibility we’re receiving from our customers, we expect another strong,
+record year in 2027 and are making substantial investments to be able to ramp to higher levels beyond
+next year. Now Mike, let’s begin the Q&amp;A session.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>As AI computing drives unprecedented demand for semiconductors, there is a large gap between
+demand and supply for advanced chips. To ensure our supply chain and field teams can support their
+ramps, our largest customers are giving us longer-term commitments and rolling eight-quarter
+forecasts. This increased demand visibility, gives us high confidence that 2027 will be another strong
+growth year for Applied Materials.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>As customers move quickly to bring new fab capacity online, while
+simultaneously optimizing yield and output of their existing production facilities, we also see strong
+incremental demand for our advanced service solutions. In my prepared remarks, I will share my views on how AI is resizing and reshaping the semiconductor
+industry and its ability to realize the value of advanced technology. I will describe the increasing value
+Q3 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | AUGUST 13, 2026
+PAGE | 2 APPLIED MATERIALS EXTERNAL
+Applied is delivering to our customers by accelerating their technology roadmaps, optimizing existing
+production capacity, and helping ramp new fabs faster.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>And, I’ll provide a brief update on our EPIC
+strategy as we prepare to start operations in our new EPIC Center in Silicon Valley. AI-DRIVEN MARKET GROWTH
+As I have said before, I strongly believe that AI is the biggest and most consequential technology
+inflection of our lifetimes. While we are still in the early innings of deployment, AI is reshaping the global
+economy and becoming fundamental to the relative competitiveness of companies.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>What I am seeing at
+Applied Materials is a great case study in AI’s real-world impact. Our investments in AI are on track to
+deliver compelling returns by accelerating our revenue growth and operating profit margins. In R&amp;D and
+services, we are using AI to create new highly differentiated products, significantly speed up product
+development timelines, and create valuable new service solutions for customers.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>In operations, supply
+chain, and our corporate functions, AI is helping us ramp faster, drive meaningful improvements in
+productivity, and scale our revenue significantly faster than our headcount. Beyond Applied, we see similar trends playing out across a wide variety of industries. As the
+performance and cost of AI-computing improves, many new applications will become technically viable
+and economically attractive.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>As a result, we expect these three
+areas to account for more than 80% of the year-on-year growth in total wafer fab equipment spending
+in 2026, and see a similar profile in 2027. These are also the areas where Applied has strong
+leadership positions and an innovative pipeline of next-generation technologies. In leading-edge foundry-logic, Applied is the clear number one process equipment provider with
+highly differentiated solutions in materials deposition, modification and treatments, conductor etch,
+and e-beam technologies.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Gate-all-around nodes grow our available market considerably while also
+providing a catalyst for multiple points of market share gain. This quarter, we announced two new
+products that further strengthen our gate-all-around portfolio. To meet the requirements of different AI workloads in the datacenter and at the edge, chipmakers
+provide designers with a range of transistor options, with some tuned for peak performance and others
+tuned to use the lowest amount of power.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>This tuning is achieved through precise optimization of the
+Q2 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | MAY 14, 2026
+PAGE | 3 APPLIED MATERIALS EXTERNAL
+materials in the metal gate stack. Our new Trillium ALD Integrated Materials Solution precisely deposits
+metals in the most complex gate-all-around transistor gate stacks. By integrating multiple metal
+deposition steps in a single platform, Trillium ALD provides angstrom-level thickness control of metal
+gate stack layers giving chipmakers maximum flexibility to tune threshold voltages across different
+transistors.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.88</span>
+        </div>
+        <p>In advanced foundry-logic, shallow trench isolation, or STI, is used to electrically separate neighboring
+transistors. These narrow isolation trenches are some of the smallest structures in a gate-all-around
+device. Our new Precision PECVD system uses an industry-first selective bottom-up deposition
+process to place material exactly where it’s needed and protect the STI structure from damage during
+subsequent processing steps.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>By preserving the original shape and height of the isolation trench, our
+new PECVD solution reduces parasitic capacitance and lowers leakage to boost device performance. In advanced packaging, Applied is also the overall leader with strong positions in high-bandwidth
+memory and 3D chiplet-stacking. We expect to grow our packaging revenues more than 50% in
+calendar 2026, and we are very well positioned at upcoming packaging inflections.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We recently
+announced our intent to acquire NEXX to further strengthen Applied’s portfolio of panel-level
+technologies which are designed to enable larger-body packages for AI accelerators. In DRAM, AI computing is driving incredibly strong demand, and customers are aggressively adding
+capacity at 6F2 nodes, while accelerating their development of next-generation device architectures. Applied is the number one process equipment provider in memory today, thanks to our very strong
+position in DRAM wiring, patterning, and peripheral logic steps.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We expect to gain additional DRAM
+market share at upcoming transistor and device architecture inflections. We will provide more details
+at our next Master Class in June which will cover both our DRAM and Advanced Packaging technology
+roadmaps. EPIC AND ADVANCED SERVICES ACCELERATE THE ROADMAP
+To accelerate the industry’s roadmap further, we are changing the way we work with our customers and
+partners by creating a new model for collaboration and innovation.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Applied’s global EPIC platform is
+designed to significantly reduce the time it takes to commercialize breakthrough technologies all the
+way from early-stage research to full-scale manufacturing. For chipmakers, EPIC provides earlier
+access to Applied’s R&amp;D portfolio and faster cycles of learning through the co-location of key innovators
+from customers, partners, and Applied. In addition, EPIC co-innovation programs will provide us with
+greater multi-node visibility to guide R&amp;D investments and resource allocation, increase R&amp;D
+productivity and value sharing, and accelerate design wins for Applied equipment and services.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>The centerpiece of the platform is the new EPIC Center in Silicon Valley which remains on track to
+begin operations in the Fall. Earlier this week, we announced our EPIC co-development engagement
+with TSMC, who join as a Founding Partner together with Micron, Samsung and SK Hynix. We are also
+excited to announce our first three EPIC university partnerships with ASU, RPI, and Stanford, as well
+as a development partner agreement with Advantest.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>We are finalizing additional EPIC engagements
+that we will publicly announce in the coming months. Q2 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | MAY 14, 2026
+PAGE | 4 APPLIED MATERIALS EXTERNAL
+To accelerate the transfer of new technologies from Applied’s labs to customers’ fabs we are also
+driving new innovations in service. Service is another important growth driver for Applied as we
+increase the revenue we generate per tool on top of a growing installed base.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>As a result, we expect
+Applied Global Services to deliver a sustainable annual growth rate in the mid-teens and potentially
+higher this year. Our advanced service solutions enable customers to accelerate production ramps, and
+optimize output, yield and cost in their high-volume manufacturing environments. Today, we have more
+than 35,000 chambers connected to our proprietary AIx software capabilities that use AI-powered
+monitoring, diagnostics and analytics.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>SUMMARY
+Before I hand it over to Brice, let me briefly summarize:
+AI adoption is accelerating and diversifying, fueling broad and durable demand for semiconductors and
+semiconductor equipment. Leading-edge foundry-logic, DRAM and advanced packaging are the most
+critical drivers of performance, power efficiency and cost for AI computing. As a result, we expect these
+three areas to account for more than 80% of the year-on-year growth in total wafer fab equipment
+spending in 2026, and see a similar profile in 2027.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>BRICE HILL | Senior Vice President, Chief Financial Officer
+Thanks Gary. AI is driving wafer fab equipment spending to the areas where Applied has been investing the most,
+and we see the positive mix continuing in the second half of the calendar year and well beyond. As the
+market shifted to our areas of strength in Q2, we delivered double-digit sequential and year-over-year
+growth across revenue, operating profit and earnings per share.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We’ve nearly doubled our manufacturing capacity to support them, with
+expansions in the U.S. and Europe, and an additional new manufacturing center in Singapore. We’ve
+increased our build plan, inventory positions and logistics capacity. We are systematically translating
+our eight-quarter customer demand forecast into a consolidated signal to our suppliers, ensuring they
+have the visibility they need to make their own capacity and resource additions.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>In fact, our non-GAAP gross margin has increased 800 basis points since Gary
+became CEO in 2013 and is now crossing 50% at the company level and approaching 55% in
+Semiconductor Systems. In addition, we are focused on driving higher operating profit and leverage
+with productivity tools and plans being deployed across the company. While fully investing in the R&amp;D
+that grows our business and gross margins, we also expect to increase spending more slowly than
+revenue and deliver increasing operating profit.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Q2 REVIEW
+Next, I’ll summarize our Q2 results. We generated record revenue of $7.91 billion which was up 13%
+sequentially and 11% year-over-year. Non-GAAP gross margin reached 50% in the quarter, increasing
+80 basis points year-over-year, driven by value-based pricing from our most differentiated products,
+coupled with ongoing manufacturing cost innovations.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Non-GAAP operating margin expanded to
+32.1%, up 140 basis points year-over-year, and we delivered record non-GAAP earnings per share of
+$2.86, which was up 20% year-over-year. Turning to the segments, Semiconductor Systems delivered record revenue of $5.97 billion which was
+up 16% sequentially and up 10% year-over-year. The transition to gate-all-around nodes—along with
+capacity additions at leading-edge FinFET nodes—drove record foundry revenue as well as record
+revenue across ALD, epitaxy and materials treatments.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>DRAM revenue of $1.7 billion grew 18% year-
+over-year. Advanced packaging revenue is accelerating this calendar year within both foundry-logic and
+DRAM, and investments are shifting toward our leadership positions in 3D stacking. Segment gross
+margin and operating margin both increased year-over-year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Applied Global Services delivered record revenue of $1.67 billion which was up 17% year-over-year,
+reflecting the benefit of higher fab utilizations. Services growth remains strong as our installed base
+expands and customers choose our most advanced services to boost output and yield. AGS also
+Q2 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | MAY 14, 2026
+PAGE | 6 APPLIED MATERIALS EXTERNAL
+generated year-over-year increases in gross margin and operating margin.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>In March, we announced a 15% increase to the quarterly cash dividend and achieved a goal we set
+several years ago to double the dividend per share. Q3 GUIDANCE
+Now, I’ll share our guidance for Q3. We expect company revenue of $8.95 billion ± $500 million, which
+is up nearly 23% year-over-year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>And with that introduction, I'd now like to turn the call over to Gary Dickerson. GARY DICKERSON | President and Chief Executive Officer
+Thank you, Mike. In our second fiscal quarter, Applied Materials delivered record revenue and earnings, along with our
+highest gross margin in more than 25 years.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Finally, we are modeling a non-GAAP tax rate of around 11%. SUMMARY
+In summary, the growth in AI, that we have been investing for, is now in full force. As a result, the
+industry spending mix has shifted to leading-edge foundry-logic, DRAM and advanced packaging
+where Applied has built the number-one process equipment market positions.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>With rising demand and increasing long-term visibility from
+customers, we see an exceptionally strong foundation for sustained, multi-year revenue and profit
+growth. The momentum in our business is being driven by three key factors: first, the rapid global build
+out of AI computing infrastructure; second, Applied’s leadership positions in the most enabling and
+highest-value areas of the market—particularly leading-edge foundry-logic, DRAM and advanced
+packaging; and third, strong execution across our operations and supply chain. In my prepared remarks I will provide an update on how our markets are evolving, explain how Applied
+is enabling the AI roadmap with our differentiated technology and exciting pipeline of new products, and
+outline how we are transforming the way we work with customers, partners, and across the company to
+drive higher velocity, increase operating leverage, and scale more efficiently.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>MARKET GROWTH
+Over the past several months, global AI adoption has continued to accelerate as improvements in the
+performance and cost of AI-computing are translating into real-world applications that deliver
+Q2 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | MAY 14, 2026
+PAGE | 2 APPLIED MATERIALS EXTERNAL
+compelling returns for users. If I look at our own company as an example, today we have more than
+35,000 AI users across our global workforce. We are deploying AI to drive new scientific breakthroughs,
+accelerate research and development programs, optimize factory and supply chain operations,
+increase innovation and productivity in services, and automate workflows across our corporate
+functions.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Importantly, AI demand is not only growing rapidly—it is also diversifying. Since the beginning of the
+year, there has been a meaningful increase in agentic applications which layer on top of continued
+growth in generative AI training and inference workloads. AI computing architectures are workload-
+specific and optimized for different generative, agentic or physical AI models.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Management uses these non-GAAP financial measures to evaluate the company’s operating and financial performance and for planning purposes, and as performance measures in its executive compensation program. Applied believes these measures enhance an overall understanding of its performance and investors’ ability to review the company’s business from the same perspective as the company’s management, and facilitate comparisons of this period’s results with prior periods on a consistent basis by excluding items that management does not believe are indicative of Applied's ongoing operating performance. There are limitations in using non-GAAP financial measures because the non-GAAP financial measures are not prepared in accordance with generally accepted accounting principles, may be different from non-GAAP financial measures used by other companies, and may exclude certain items that may have a material impact upon our reported financial results.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-negative" aria-label="Evidence sentiment: NEGATIVE">Sentiment NEGATIVE · 0.00</span>
+        </div>
+        <p>Applied Materials, Inc. Page 6 of 14
+Forward-Looking Statements
+This press release contains forward-looking statements, including those regarding anticipated growth and trends in our businesses and markets, industry outlooks and demand drivers, technology transitions, our business and financial performance and market share positions, our capital allocation and cash deployment strategies, our investment and growth strategies, our development of new products and technologies, the plans and expectations for the EPIC Center, legal matters, our business outlook for the third quarter of fiscal 2026 and beyond, and other statements that are not historical facts. These statements and their underlying assumptions are subject to risks and uncertainties and are not guarantees of future performance. Factors that could cause actual results to differ materially from those expressed or implied by such statements include, without limitation: the level of demand for our products; global economic, political and industry conditions, including changes in interest rates and prices for goods and services; global trade issues, changes in trade and export regulations, license requirements, and their interpretation, and our ability to obtain licenses or authorizations on a timely basis, if at all; changes in tariffs, any retaliatory measures, and our ability to mitigate the impact of tariffs; the effects of geopolitical turmoil or conflicts; demand for semiconductor chips and electronic devices; customers’ technology and capacity requirements; the introduction of new and innovative technologies, and the timing of technology transitions; our ability to develop, deliver and support new products and technologies; our ability to meet customer demand, and our suppliers’ ability to meet our demand requirements; the concentrated nature of our customer base; our ability to expand our current markets, increase market share and develop new markets; market acceptance of existing and newly developed products; our ability to obtain and protect intellectual property rights in key technologies; cybersecurity incidents affecting us or our suppliers, customers or vendors; our ability to achieve the objectives of operational and strategic initiatives, align our resources and cost structure with business conditions, and attract, motivate and retain key employees; acquisitions, investments and divestitures; changes in income tax laws; the variability of operating expenses and results among products and segments, and our ability to accurately forecast future results, market conditions, customer requirements and business needs; our ability to ensure compliance with applicable law, rules and regulations; and other risks and uncertainties described in our filings with the Securities and Exchange Commission, including our most recent Forms 10-K, 10-Q and 8-K.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>All forward-looking statements are based on management’s current estimates, projections and assumptions, and we assume no obligation to update them. About Applied Materials
+Applied Materials, Inc. (Nasdaq: AMAT) is the leader in materials engineering solutions that are at the foundation of virtually every new semiconductor and advanced display in the world. The technology we create is essential to advancing AI and accelerating the commercialization of next-generation chips.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>“Applied Materials delivered record quarterly performance, and we now expect our semiconductor equipment business to grow more than 30 percent in calendar 2026,” said Gary Dickerson, President and CEO. “The rapid global build-out of AI computing infrastructure combined with Applied’s strong leadership positions in leading-edge logic, DRAM and advanced packaging provide an exceptionally strong foundation for sustained, multi-year revenue and profit growth.”
+“The growth in AI that Applied has been investing for is now in full force,” said Brice Hill, Senior Vice President and CFO. “As the largest process equipment company in the fastest growing markets, our top priority is ensuring we have the operational and supply chain readiness to support our customers’ growth.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>These engagements build upon the previously announced partnership with Samsung Electronics. •
+A new innovation partnership with TSMC to accelerate the development and commercialization of semiconductor technologies required for the next era of AI. Working together at Applied’s EPIC Center in Silicon Valley, the companies will co-innovate to advance materials engineering, equipment innovation, and process integration technologies designed to deliver energy-efficient performance from the data center to the edge.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Engineers from both companies will work side-by-side at Applied’s EPIC Center to advance innovation in materials, process integration and 3D advanced packaging as memory architectures move beyond current production nodes. •
+Applied and Micron Technology are working to develop next-generation DRAM, HBM and NAND solutions that increase the energy-efficient performance of AI systems, bringing together advanced R&amp;D capabilities from Applied’s EPIC Center in Silicon Valley and Micron’s state-of-the-art innovation center in Boise, Idaho. •
+Introduced chip-making systems designed to create the smallest atomic-scale features in 3D Gate-All-Around transistors for the world’s most advanced logic chips.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>By controlling materials deposition with atomic-level
+Applied Materials, Inc. Page 3 of 14
+precision, the technologies enable chipmakers to build faster and more power-efficient transistors at the scale required to sustain the pace of today’s global AI infrastructure build-out. •
+PrecisionTM Selective Nitride PECVD preserves integrity of shallow trench isolation, reducing parasitic capacitance and boosting chip performance-per-watt. •
+TrilliumTM ALD wraps silicon nanosheets with complex metal gate stacks that optimize transistors for a wide range of AI computing applications.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>•
+Entered into an agreement with ASMPT Limited to acquire its NEXX business, a leading supplier of large-area advanced packaging deposition equipment for the semiconductor industry. The addition of the NEXX team and products will broaden Applied’s portfolio of panel-level advanced packaging technologies which are designed to enable chipmakers and systems companies to build larger-body AI accelerators for higher energy-efficient performance. •
+Received a 2026 Intel EPIC Supplier Award for Excellence in Technology Development.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>•
+Joined Synopsys and NVIDIA in a collaboration to advance AI and quantum chemistry R&amp;D with accelerated materials modeling. •
+Increased the quarterly cash dividend by 15 percent, from $0.46 to $0.53 per share, marking nine consecutive years of dividend increases. With the increase, Applied has more than doubled its dividend per share from four years ago.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>By increasing
+the number of tokens generated per second and lowering the total cost of ownership—which is
+dominated by energy consumption—more AI applications become economically viable. This need for
+higher performance and more energy-efficient AI computing is reshaping semiconductor industry
+investments and driving high growth rates for Applied in leading-edge logic, HBM DRAM, and
+advanced packaging. In leading-edge logic, our customers are adding capacity at FinFET nodes while simultaneously
+ramping gate-all-around nodes.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Applied is the clear number one process equipment provider in leading-
+edge logic with strong leadership positions across materials deposition, modification and treatments, as
+well as in conductor etch and e-beam technologies. Gate-all-around nodes grow our available market considerably while also providing a catalyst for
+multiple points of market share gain. In DRAM, customers are aggressively adding capacity at
+6F2 nodes, while in parallel developing next-generation DRAM device architectures.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Applied is the number one process equipment provider in memory today, thanks to our very strong
+position in DRAM where we are the clear leader in materials deposition for both wiring and patterning,
+as well as conductor etch and e-beam technologies. In advanced packaging, the mix of customer
+investments is changing. We expect the fastest growing market segments in 2026 to be HBM and
+3D chiplet-stacking.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Applied has very strong market share in both of these areas, thanks to our
+leadership in materials deposition and removal technologies, which is enabling us to extend our overall
+leadership in advanced packaging. In NAND, we are forecasting modest growth in equipment demand in 2026 and we expect NAND to
+remain less than 10% of wafer fab equipment spending. In ICAPS—customers who serve the IoT,
+communications, automotive, power, and sensor markets—we expect wafer fab equipment to be
+approximately flat year-on year, both globally and in China.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Q1 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | FEBRUARY 12, 2026
+PAGE | 3 APPLIED MATERIALS EXTERNAL
+INFLECTION-FOCUSED INNOVATION
+At Applied Materials our strategy is inflection-focused innovation. By focusing our R&amp;D resources on
+the development of high-value solutions to enable major device architecture inflections, we are
+accelerating our customers’ roadmaps, and driving sustainable value capture and margin expansion for
+Applied. Our innovators have generated an expansive pipeline of next-generation products.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Products
+we have released over the past several years are significantly contributing to our growth in 2026. One example of this is our unique Cold Field Emission e-beam technology where we expect revenues
+to double this calendar year to more than a billion dollars and support Process Diagnostics and Control
+being one of our fastest growing businesses in 2026. In addition, our leadership in CFE e-beam
+imaging accelerates learning rates for next-generation chip architectures and adoption of Applied’s
+process equipment portfolio.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>In 2026, we are planning to launch more than a dozen new products, including three for advanced logic
+and DRAM, which we announced earlier this week. Our VivaTM radical treatment system delivers
+angstrom-level precision engineering of nanosheet surfaces which enables higher speed next-
+generation gate-all-around transistors. Sym3TM Z MagnumTM—which is the newest variant of our Sym3
+etch platform—enables angstrom-level precision for critical etch steps in gate-all-around transistors and
+advanced DRAM.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>This extends our conductor etch market leadership in advanced logic and DRAM. And, our SpectralTM ALD system enables selective deposition of monocrystalline Moly, a new material
+that can reduce contact resistance in advanced logic devices by up to 15%. Applied is leading the
+transition from ALD Tungsten to ALD Moly in logic contact formation.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>As transistor counts and wiring
+layers increase, Copper PVD steps will continue to grow significantly, remaining an order of magnitude
+larger than ALD Moly. INNOVATING THE WAY WE WORK
+This week, we also announced our first EPIC co-development agreement with Samsung Electronics. Applied’s global EPIC platform is designed to support high-velocity co-innovation with our customers
+and R&amp;D partners.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.85</span>
+        </div>
+        <p>For chipmakers, EPIC will provide significantly earlier access to Applied’s R&amp;D
+portfolio, enabling faster cycles of learning and accelerated transfer of next-generation technologies
+into high-volume manufacturing. For Applied, EPIC will give us better multi-node visibility to guide our
+R&amp;D investments while improving R&amp;D productivity, value-sharing, and our ability to be designed-in
+with our products and advanced service technologies. As our customers ramp complex new devices in high-volume manufacturing, we see accelerating
+demand for our advanced services, supporting a double-digit growth rate for our service business.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We have many valuable service innovations that accelerate the transition of new technologies from
+lab-to-fab and then accelerate ramps to enable increased yield and output in high-volume production. Several years ago, we launched Applied’s proprietary AIxTM—or Actionable Insight Accelerator—
+software capabilities. Today, we have more than 30,000 chambers connected to AIx servers using AI-
+powered monitoring, diagnostics and analytics.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>I’m pleased that Applied delivered strong first-quarter results and I’d like to thank our global teams and
+partners for their contributions. Looking ahead to Q2, we anticipate strong growth in our Semiconductor
+Systems business along with healthy gross margin and increasing profitability for the company. As Gary described, our business is strengthening, with positive demand indications throughout the
+ecosystem.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>These dynamics are driving significantly
+longer visibility from our own customers who are increasing the number of new factory projects and fab
+expansions scheduled to be completed over the next several years. As the largest supplier of process equipment in leading-edge foundry-logic, DRAM and advanced
+packaging, a major priority for us is ensuring we have the capacity to support our customers over this
+period. Over the past several years, we’ve nearly doubled our system manufacturing capacity and
+strengthened our supply chain operations.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>In recent quarters, we’ve given our direct suppliers longer
+visibility into our requirements which has allowed them to proliferate the demand signal throughout the
+supply chain to secure the materials and labor needed to support growth. At Applied, we’ve proactively increased our inventory by nearly $500 million year-over-year to meet the
+increasing build plans. As a result, we are well positioned to meet the increasing demand we are seeing
+from our customers.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Non-GAAP gross margin increased
+100 basis points to more than 54% driven by our continued focus on value-based pricing along with
+manufacturing cost improvements. Non-GAAP operating margin declined 80 basis points
+to 32.9%. Applied Global Services delivered record revenue of $1.56 billion which exceeded our expectations and
+grew 15% year-over-year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We remain highly focused on growth, productivity and margins. Finally, we are
+now modeling a non-GAAP tax rate of around 11%. SUMMARY
+In summary, the investments we’ve made over the past several years have put us in a terrific position
+for profitable growth.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>The global expansion of AI infrastructure is translating to accelerating demand for
+our most enabling products in leading-edge foundry-logic, DRAM and advanced packaging along with
+advanced services that help our customers accelerate ramps and yields. Working closely with our
+customers, we’re increasing the energy-efficient performance of logic chips, compute memory, and
+systems, and we are sharing in the value we create.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>AI is at a tipping point where improvements in
+performance and cost translate to real-world applications that deliver meaningful productivity gains and
+return-on-investment for users. The race to build-out AI infrastructure is driving unprecedented
+spending on semiconductors, semiconductor manufacturing capacity, and research and development. Today, the most critical and fastest growing markets are leading-edge logic, high bandwidth memory
+DRAM, and advanced packaging.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.85</span>
+        </div>
+        <p>With the accelerated growth of AI end
+markets, we believe that global semiconductor industry revenues can potentially reach $1 trillion in
+2026, several years earlier than prior predictions. For Applied, we expect to grow our semiconductor
+equipment business more than 20% this calendar year. We see the demand profile weighted towards
+the second half of the calendar year with availability of customer cleanroom space being a key factor
+pacing the rate of investment.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We expect 2026 to be another growth year for Applied with our revenue being weighted
+towards the second half of the calendar year. INFLECTION-FOCUSED INNOVATION
+AI computing is not only fueling growth but also reshaping the semiconductor roadmap and changing
+the way chips are designed and manufactured. Foundational semiconductor technology plays a critical
+role in increasing performance and bringing down the cost of AI in the datacenter and at the edge.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We focus our
+research and development on the most critical and valuable challenges on their roadmaps using deep
+co-innovation engagement models. And, we create highly differentiated solutions by connecting our
+broad portfolio of capabilities and technologies. The three products we recently launched at SEMICON
+West are great examples of how this strategy works.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Our new Xtera epitaxy system enables higher performance gate-all-around transistors for 2nm and
+beyond. Xtera creates void-free source-drain structures that provide higher transistor speeds that are
+especially critical for AI computing. The Xtera system integrates epi, cleaning, and etch resulting in a
+40% improvement in uniformity and 50% lower gas usage compared to traditional epi.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Q4 Fiscal 2025 Earnings Call
+
+PREPARED REMARKS | NOVEMBER 13, 2025
+PAGE | 3 APPLIED MATERIALS EXTERNAL
+Kinex is the industry’s first integrated die-to-wafer bonder. Hybrid bonding enables significant
+improvement in performance, power-consumption, and costs for both complex multi-chip packages and
+die stacking. Kinex is a 6-step integrated system, with on-board metrology, that provides higher-
+accuracy bonding, smaller interconnect pitches, and higher yields for new logic and memory packaging
+architectures.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>PROVision 10 is designed to improve yield in 3D devices and further extends our leadership in eBeam
+metrology. eBeam metrology is critical for 3D devices as it can see through multiple layers of 3D chips
+and provide multi-layer images to identify defects in buried structures. This system is the first to use
+cold-field emission technology for metrology which increases image resolution by 50% and imaging
+speed 10 times compared to conventional thermal-field emission technology.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Construction of the platform’s flagship facility—the EPIC Center in Silicon Valley—is
+on track and we are excited to begin operations next year. Our co-optimization strategies extend well beyond R&amp;D. As our customers race to bring these complex
+new device architecture inflections to market, we are providing advanced service solutions that help
+them rapidly transfer new technology into their pilot lines and then rapidly optimize device performance,
+yield and cost in volume production.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>In 2025, our core service business delivered another year of
+double-digit growth with more than two-thirds of our service revenue generated from subscriptions. In
+AGS, and across Applied, we are rapidly adopting AI and digital tools. This enables us to drive higher
+velocity and productivity, innovate the way we work, and streamline our organization to meet the
+opportunities ahead.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>SUMMARY
+Before I hand over to Brice, I’ll quickly summarize. Fiscal 2025 was our sixth consecutive year of growth, even as trade restrictions and an unfavorable
+market mix trimmed our growth rate for the year. As we look ahead, large-scale AI adoption will drive
+substantial investment in AI-computing infrastructure including advanced semiconductors and wafer fab
+Q4 Fiscal 2025 Earnings Call
+
+PREPARED REMARKS | NOVEMBER 13, 2025
+PAGE | 4 APPLIED MATERIALS EXTERNAL
+equipment.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>Applied’s inflection-focused innovation strategy positions us for another record year in 2026
+as we gain share at the highest-value technology infections in the fastest-growing areas of the market. As next-generation technologies ramp in volume production over the coming years, we will extend our
+leadership in logic, DRAM, and packaging. Brice, over to you.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Based on growing demand for AI data center capacity, we forecast that
+leading-edge foundry-logic, DRAM and high-bandwidth memory will be the fastest-growing areas of the
+semiconductor equipment market. We have strong leadership positions in these segments today, and
+we have targeted our R&amp;D investments to create new products and technologies that will enable even
+faster and more energy-efficient transistors, chips and systems, and drive growth for Applied. In
+addition, we have been working closely with our customers to better understand their longer-term
+demand expectations, and align our supply chain and manufacturing slots to meet their needs for
+advanced capacity.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>2025 was our sixth consecutive year of growth, and over this period we have
+grown revenue and earnings at annualized rates of approximately 12% and 20%. These results are
+made possible by our passionate and dedicated employees around the world. Over the past 12 months,
+we have built new capabilities, strengthened our product portfolio, and streamlined our organization to
+prepare for the opportunities ahead.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We generated nearly $8B in cash from operations. Free cash flow of $5.7B included elevated
+capital spending of $2.3B, over half of which was used in building the new EPIC Center in Silicon Valley
+which will open next year and become the most advanced collaborative semiconductor equipment and
+process innovation facility in the world. We distributed approximately $6.3B to shareholders.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Q4 SUMMARY
+Turning to fiscal Q4, we delivered revenue and non-GAAP EPS above the midpoint of guidance. China
+revenue declined to 29% of total company revenue which is in line with our longer-term average and
+well below a peak of 45% in the first quarter of fiscal 2024. Non-GAAP gross margin was at the
+midpoint of guidance and up 60 basis points year on year, while non-GAAP operating expenses were
+slightly higher than our expectation and up 3% year on year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>This change will increase our operational
+efficiency and enable investors to see all of our semiconductor systems revenue in one place. Also as a
+result, Applied Global Services will consist entirely of recurring revenue. This will it make it easier for
+investors to track our subscription-like growth in services.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Corporate and Other revenue should be around $305M, composed primarily of Display
+revenue. We currently expect non-GAAP gross margin to be approximately 48.4% in Q1, and remain at
+that level until volumes ramp to support higher demand beginning in the second half of the calendar
+year. Non-GAAP operating expenses should be around $1.33B, which is up only slightly from fiscal Q4
+because the actions we recently took are mostly offsetting the increase we normally see in Q1 due to
+Q4 Fiscal 2025 Earnings Call
+
+PREPARED REMARKS | NOVEMBER 13, 2025
+PAGE | 6 APPLIED MATERIALS EXTERNAL
+the timing of annual merit increases and equity compensation expenses.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 80%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.95</span>
+        </div>
+        <p>My discussions with customers and partners reinforce
+my view that the opportunities for the semiconductor industry and Applied Materials have never been
+greater. Our customers are engaging with us to ensure we are ready to support significant production
+ramps in the coming years. AI has reached a tipping point that is accelerating investment in next generation computing
+infrastructure and advanced silicon.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>These expansive opportunities for value creation are fueling an intense
+global competition for AI leadership which can be described as two concurrent races. The first race is
+for technology leadership. AI datacenter returns are determined by the number of tokens generated per
+second and the total cost of ownership—which is dominated by energy consumption.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Improvements in
+‘Tokens per second per watt’ are primarily driven by innovations in semiconductor devices and
+systems. This can be seen in the value the semiconductor and semiconductor equipment industries are
+generating from their most advanced technologies. The second race is for capacity, as demand for
+advanced semiconductors to support AI infrastructure scaling far exceeds supply.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>As a result,
+chipmakers are intensely focused on increasing output and yields of their existing factories, while
+rapidly building new ones. For Applied, the technology race and the capacity race are fueling new
+opportunities to create and capture value. HOW APPLIED ENABLES THE TECHNOLOGY RACE
+In the race for technology leadership, leading-edge foundry-logic, DRAM, and advanced packaging
+have the greatest impact on AI computing performance, power efficiency and cost.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We now expect AGS to grow more than 20% in
+calendar 2026 and to deliver a sustainable, long-term annual growth rate in the mid-teens. Our metrology and inspection product portfolio is also enabling customers to accelerate fab yields and
+output improvements. The most advanced logic and DRAM devices require more eBeam steps that can
+provide sub-nanometer resolution for high-aspect-ratio structures.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We
+also signed EPIC partnership agreements with Screen and UC Berkeley. This brings our total number
+of announced EPIC engagements to 11, spanning systems companies, leading chipmakers, top
+research universities, and innovation partners. The centerpiece of our EPIC platform is our brand-new EPIC Center in Silicon Valley.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>On today’s call, I’ll update you on the
+demand environment, discuss how we’re scaling our operations for continued growth, demonstrate how
+value creation is expanding our gross margins, summarize our Q3 results, and provide our Q4
+guidance. Q3 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | AUGUST 13, 2026
+PAGE | 5 APPLIED MATERIALS EXTERNAL
+DEMAND OUTLOOK STRENGTHENING
+Over the past quarter, the demand outlook has strengthened across all the leading indicators we track. Cloud service providers continue to increase their investments in AI infrastructure.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Turning to our direct customers, most leading-edge logic and DRAM fabs are running at full capacity. Utilization levels are rising across the board, including in ICAPS where we see strong demand in
+AI-related markets like power and optical chips. As a result, our customers have announced more than
+10 new fab projects just this quarter.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>VALUE CREATION AND SHARING
+Next, I’ll discuss value creation and sharing. Applied is delivering value to our customers and the AI
+ecosystem in more ways than ever before. We’ve increased R&amp;D in every year since Gary joined the
+company in 2012, and the investments have broadened from equipment innovations to materials
+engineering solutions that result in better chips.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>At the same time, we remain focused on cost improvements
+and use them aggressively to help offset higher input costs. As we look at the many opportunities we
+have to further increase the value of chips, systems and fabs, we are confident we will continue to
+expand gross margins. Q3 REVIEW
+Next, I’ll summarize our Q3 results.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We also had records in process diagnostics and control which is
+growing faster than our overall systems business this year. Segment non-GAAP gross margin increased 190 basis points year over year to 55.4%. Non-GAAP
+operating profit increased 45% year-over-year to a record $2.7 billion.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>We generated record operating cash flow of
+over $3 billion. Capital expenditures were $707 million, resulting in free cash flow of $2.3 billion. We
+distributed $860 million to shareholders including $420 million in dividends and $440 million in stock
+repurchases.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We have $12.8 billion remaining in our share buyback authorization and continue to
+expect to distribute 80 to 100% of free cash flow to shareholders. Q4 GUIDANCE
+Now, I’ll share our guidance for Q4. We expect company revenue of $10.25 billion ± $500 million which
+is up 51% year-over-year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.85</span>
+        </div>
+        <p>We expect non-GAAP EPS of $4.02 ± $0.20, which is up 85% year-over-
+year. Within this outlook, we expect Semiconductor Systems revenue of around $7.9 billion, up 62%
+year-over-year; AGS revenue of about $1.84 billion, up 22% year-over-year; and Other revenue of
+around $510 million, composed primarily of Display revenue. I’ve said previously that our Display
+business includes new products that could help us drive higher quarterly revenue in future periods.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Last quarter, we said the availability of cleanroom space was a key factor pacing the rate of industry
+investment. As customers find new ways to reallocate or create space, we are seeing incremental
+requests for equipment deliveries in 2026, and we now expect our semiconductor equipment business
+will grow more than 30% this calendar year. Given the unprecedented demand environment, we are
+working closely with our customers on longer-range planning.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Our largest customers are providing
+rolling eight-quarter forecasts so we can prepare the required manufacturing capacity and service
+resources for their ramps. With this improved visibility, we see continued growth across this extended
+planning horizon—into 2027 and beyond—and we are investing to support our customers’ expansion
+plans. HOW APPLIED IS ENABLING AI
+For AI computing, leading-edge foundry-logic, DRAM, and advanced packaging have the greatest
+impact on overall system performance, power efficiency and cost.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>In addition, any comments regarding calendar 2026 refer to Q2 of this fiscal
+year through Q1 of fiscal 2027—which will be a 14-week quarter. Next, I’ll share some calendar items. I’m pleased to announce the second event in our 2026 Master
+Class series.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>I’d like to thank our teams and partners
+for making these results possible by meeting strong customer demand for our AI-enabling materials
+engineering technologies and systems. On today’s call, I’ll provide an update on the demand
+environment, discuss several strategic priorities, summarize our Q2 results, and provide our Q3
+guidance. DEMAND ENVIRONMENT
+Since we spoke in February, the demand outlook has strengthened across almost every leading
+indicator we track.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Cloud service providers continue to increase capital investments. Most leading-edge
+Q2 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | MAY 14, 2026
+PAGE | 5 APPLIED MATERIALS EXTERNAL
+logic and DRAM fabs are running at full capacity. Our customers have announced more fab projects
+and are giving us the clearest and longest visibility we’ve ever had.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Customers have been using a
+variety of techniques to increase cleanroom capacity this year, which is growing the market and our
+revenue expectations and based on our latest discussions with them, we expect 2027 will be another
+strong, record year for the industry. STRATEGIC FOCUS AREAS
+Next, I’ll summarize several of our strategic priorities. Our top priority is increasing output to serve our
+customers’ growing demand.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Next I’ll share how this translates to profitability. Funding our collaborative R&amp;D process helps us
+identify the highest-value technology challenges and gives us line of sight to the most compelling
+solutions. As we bring newly developed tools to market, our portfolio becomes more valuable, and our
+gross margins expand.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Cash from
+operations was $845 million. Capital expenditures were $635 million, resulting in free cash flow of $210 million. We distributed
+$765 million to shareholders including $365 million in dividends and $400 million in stock repurchases.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>We expect non-GAAP EPS of $3.36 ± $0.20, which is up nearly 36%
+year-over-year. Within this outlook, we expect Semiconductor Systems revenue of around $6.9 billion,
+AGS revenue of about $1.75 billion and Other revenue of around $300 million. We expect non-GAAP
+gross margin to increase modestly to ~50.1% and we expect non-GAAP operating expenses of around
+$1.485 billion.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We are investing with
+confidence to support the strong, long-term growth our customers are giving us visibility into, and
+ensuring our suppliers do the same. Finally, we are using the benefits of the AI technologies we enable
+to accelerate innovation and revenue generation, and increase operating leverage and shareholder
+returns. Now Mike, please begin the Q&amp;A session.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>This enables us to redirect resources towards higher-value work and grow the business
+significantly faster than our headcount. Similar dynamics are playing out across a broad range of
+industries and organizations. Publicly available data indicates that global token generation has
+increased more than three-fold in just the past three months.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Agentic AI models do
+more than respond to queries—they plan, reason, and execute tasks autonomously. They therefore
+require a computing architecture that is more CPU-intensive while also increasing demand for DRAM
+and NAND. As agentic AI applications grow, they provide an additional tailwind for wafer fab
+equipment.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>On a GAAP basis, the company reported gross margin of 49.9 percent, operating income of $2.52 billion or 31.9 percent of revenue, and record earnings per share (EPS) of $3.51. On a non-GAAP basis, the company reported gross margin of 50.0 percent, operating income of $2.54 billion or 32.1 percent of revenue, and record EPS of $2.86. The company generated $845 million in cash from operations and distributed $765 million to shareholders through $400 million in share repurchases and $365 million in dividends.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>At Applied, we push the boundaries of science and engineering to deliver material innovation that changes the world. Learn more at
+www.appliedmaterials.com
+. Applied Materials, Inc. Page 7 of 14
+
+APPLIED MATERIALS, INC.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We have increased our build plan, inventory positions and logistics capacity, and we are driving higher operating profit and productivity across the company.”
+Applied Materials, Inc. Page 2 of 14
+Results Summary
+
+Q2 FY2026 Q2 FY2025 Change
+
+(In millions, except per share amounts and percentages)
+
+Revenue $ 7,910 $ 7,100 11%
+
+Gross margin 49.9 % 49.1 % 0.8 points
+
+Operating margin 31.9 % 30.5 % 1.4 points
+
+Net income $ 2,806 $ 2,137 31%
+
+Diluted earnings per share $ 3.51 $ 2.63 33%
+
+Non-GAAP Results
+
+Non-GAAP gross margin 50.0 % 49.2 % 0.8 points
+
+Non-GAAP operating margin 32.1 % 30.7 % 1.4 points
+
+Non-GAAP net income $ 2,286 $ 1,940 18%
+
+Non-GAAP diluted EPS $ 2.86 $ 2.39 20%
+
+Non-GAAP free cash flow $ 210 $ 1,061 (80)%
+
+A reconciliation of the GAAP and non-GAAP results is provided in the financial tables included in this release. See also “Use of Non-GAAP Financial Measures” section. Recent Highlights
+•
+Announced several EPIC Center engagements with chipmakers and partners designed to dramatically reduce the time it takes to commercialize breakthrough technologies from early-stage research to full-scale manufacturing.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>•
+Arizona State University (ASU), Rensselaer Polytechnic Institute (RPI) and Stanford University will join Applied’s EPIC Center as inaugural research partners, leveraging the synergy of academia and industry to accelerate energy‐efficient innovations for next‐generation AI chips. •
+Advantest Corporation, a leading semiconductor test equipment supplier, will join Applied’s EPIC platform as an innovation partner to strengthen the links between front-end manufacturing technologies and back-end testing of chips and packages, helping chipmakers bring new designs to market faster. •
+A long-term collaboration agreement between Applied and SK hynix to accelerate the development and deployment of next-generation DRAM and high-bandwidth memory (HBM) essential for AI and high-performance computing.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>AI computing is
+driving significant demand for high-bandwidth memory DRAM which has larger die sizes and requires
+three to four times more wafer starts per delivered bit than standard DRAM. In addition, the number of
+dies in the HBM stacks is increasing from 12 today to 16, and then 20 or more in the future. This further
+grows demand for wafer starts and advanced packaging.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Before we begin, I have several calendar announcements. On Tuesday morning, February 24th,
+Applied will host new product briefings at the SPIE Lithography and Patterning conference in San Jose,
+and you are welcome to join us in person. We are also very pleased to announce the first event in our
+2026 Master Class series.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Across these connected tools we are seeing 30% faster
+response times enabling increased wafer output for customers and better service engineer productivity
+Q1 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | FEBRUARY 12, 2026
+PAGE | 4 APPLIED MATERIALS EXTERNAL
+for Applied. In addition, we now have automated all our major distribution centers with state-of-the-art
+AI-enabled robotic systems, significantly improving our parts delivery speed and accuracy, as well as
+inventory optimization. SUMMARY
+Before I hand over to Brice, let me briefly summarize.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>We are tracking higher levels of planned capex from cloud service providers. Semiconductor factory utilization is rising across all device types. Leading-edge foundry logic and
+DRAM capacity is essentially full, and prices have increased.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Non-GAAP gross margin increased 210 basis points, and non-GAAP
+operating margin grew 320 basis points. Q1 BALANCE SHEET AND CASH RETURNS
+Turning to the balance sheet, we generated $1.69 billion in cash from operations. Free cash flow of
+$1 billion included elevated capital investments as we made continued progress building the EPIC R&amp;D
+center in Silicon Valley and further expanded our systems manufacturing capacity.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We expect company revenue of $7.65 billion ± 500 million, which
+would be up around 9% sequentially. We expect non-GAAP EPS of $2.64 ± $0.20. Within this outlook,
+we expect Semiconductor Systems revenue of around $5.8 billion, AGS revenue of about $1.6 billion
+and Other revenue of around $250 million.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>We expect non-GAAP gross margin to increase to ~49.3%. We expect non-GAAP operating expenses of around $1.415 billion. Given increased visibility and
+confidence in the industry’s growth outlook, we are accelerating R&amp;D co-development projects with our
+customers and partners.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>GARY DICKERSON | President and Chief Executive Officer
+Thank you, Mike. In our first fiscal quarter of 2026, Applied Materials delivered revenue and earnings above the mid-point
+of our guided range. Our strong performance and outlook for 2026 and beyond are fueled by the
+acceleration of investments in AI computing.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>These are areas where Applied has strong leadership positions as
+well as an innovative pipeline of solutions to enable next-generation technologies. In my prepared remarks I will provide my perspective on how our markets are evolving, explain the role
+we are playing to enable the AI roadmap, and describe how we’re turning the opportunities ahead of us
+into sustainable, profitable growth for Applied. Q1 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | FEBRUARY 12, 2026
+PAGE | 2 APPLIED MATERIALS EXTERNAL
+ACCELERATED AI ADOPTION AND MARKET GROWTH
+Semiconductors are the heart of the AI technology stack.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Our largest customers are giving us increased longer-term visibility to
+ensure we have operational capacity and service support in place for their ramps. Based on this
+visibility, we expect strong growth momentum to be carried into 2027. APPLIED’S POSITION
+Improvements in AI datacenter performance and cost directly impact AI adoption rates.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Today, we are seeing a virtuous cycle of innovation and demand. Advances in performance, energy consumption, and cost of AI computing open up new AI applications
+that, in turn, significantly increase demand for AI-compute capacity. Recent third-party forecasts predict that the semiconductor industry will grow at a compound annual
+rate between 10% to 15% over the next five years driving a healthy increase in wafer fab equipment
+spending.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Today, major technology inflections are underway in five key areas: leading-edge logic, high-
+performance DRAM, high-bandwidth memory or DRAM stacking, advanced packaging for
+heterogenous integration, and power electronics. At Applied, our core strategy is inflection-focused
+innovation. We partner with our customers to see technology inflections early.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>Overall, Applied is very well positioned at the most valuable technology inflections and in areas of the
+market that will grow fastest as AI is deployed on a large scale. The process-tool-of-record positions
+that we have established over the past several years give us confidence that we will extend our strong
+leadership position in logic, DRAM, and packaging as advanced technology nodes ramp in volume
+production. NEW WAYS OF WORKING
+Another key theme we consistently hear from our customers and our customers’ customers is that
+co-optimization of the technology stack is more critical than ever.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>We are expanding our deep,
+muti-year, co-innovation engagements that focus on system technology co-optimization. Our
+‘high-velocity, co-innovation’ model provides chip makers and chip designers much earlier access to
+next-generation process technology to accelerate their new chip and system architectures. This is a
+core value proposition of Applied Materials’ Equipment and Process Innovation and Commercialization
+platform or EPIC.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>And with that introduction, I'd now like to turn the call over to Gary Dickerson. GARY DICKERSON | President and Chief Executive Officer
+Welcome back, Mike. Applied Materials delivered fiscal fourth quarter results above the midpoint of our guidance to complete
+another record year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>BRICE HILL | Senior Vice President, Chief Financial Officer
+Thank you, Gary, and thanks everyone joining today’s call. I am pleased that Applied delivered record annual revenue, gross margin dollars, operating profit and
+earnings per share in fiscal 2025. Looking ahead into 2026, I believe we are in great position to benefit
+from favorable market trends.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Semiconductor Systems revenue was up 4%, growing even as the
+impact of trade restrictions significantly reduced our access to the market in China. The impact of these
+restrictions was equivalent to around 10% of the China market in fiscal 2024 and more than double that
+amount in fiscal 2025. On a global basis, we generated record foundry systems revenue along with
+record DRAM sales outside China, and we posted record revenue in both Taiwan and Korea.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Applied Global Services revenue grew 3% to a record $6.4B. The recurring parts, services and
+software portion of AGS grew by double digits in the year while the 200mm equipment business
+declined. We grew Display revenue by 20%.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>I am pleased that we increased non-GAAP gross margin by 120
+basis points to 48.8%, the highest level in 25 years. We shipped a richer mix of advanced systems and
+increased prices broadly, helping to more than offset cost increases. Non-GAAP operating expenses grew 5%, primarily driven by a 10% increase in R&amp;D investments.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>At the end of the year, we announced actions to reduce headcount and enable us to scale Applied
+more productively as we capture the growth opportunities we see in 2026 and beyond. We continue to
+shift spending to strategic areas, adding people in fields like advanced analytics that are critical to the
+speed and efficiency of our R&amp;D programs and operations. Non-GAAP earnings per share increased
+Q4 Fiscal 2025 Earnings Call
+
+PREPARED REMARKS | NOVEMBER 13, 2025
+PAGE | 5 APPLIED MATERIALS EXTERNAL
+9%.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>We paid
+$1.4B in cash dividends, and the quarterly dividend per share was increased by 15% during the year to
+$0.46. Operating income from Applied Global Services more than covered the dividend payment. We
+allocated $4.9B to our share repurchase program and reduced shares outstanding by more than 3%.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Turning to the segments, Semiconductor
+Systems and AGS revenue exceeded our expectations for the quarter, while non-GAAP operating
+margin for both segments declined along with revenue on a year-on-year basis. Lastly, display revenue
+exceeded our expectation for the quarter and was up 68% year over year. REPORTING CHANGES
+Next, I’ll share several reporting changes we are making that will help us drive further efficiency gains
+and also give investors more visibility into our semiconductor and services businesses.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>We expect
+company revenue of $6.85B ± 500 million, and non-GAAP EPS of $2.18, ± $0.20. Within this outlook,
+we expect Semiconductor Systems revenue of around $5.025B. AGS should generate revenue of
+around $1.52B.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Finally, we are modeling a tax
+rate of around 13%. SUMMARY
+In summary, our customers are indicating to us that wafer fab equipment spending is likely to
+accelerate beginning in the second half of calendar 2026. In addition, we see a positive fab equipment
+spending mix developing for Applied.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.60</span>
+        </div>
+        <p>Applied is in a tremendous position to benefit as AI computing
+fuels secular growth in semiconductors and wafer fab equipment. As this is our year-end call, I’ll begin with a brief review of our performance in 2025, then I’ll provide our
+latest market outlook, and finally, I’ll describe how our inflection-focused innovation strategy enables us
+to extend our leadership in the most valuable and fastest-growing areas of the market as next-
+generation technologies ramp in volume production in 2026 and beyond. 2025 REVIEW
+Looking back at fiscal 2025, while it was a growth year for Applied, our growth rate was tempered due
+to increased trade restrictions and an unfavorable market mix.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.90</span>
+        </div>
+        <p>AI data center investments translate to strong demand for our
+most enabling products in leading-edge foundry-logic, DRAM and high-bandwidth memory, along with
+advanced services that help our customers accelerate ramps and yields. Thank you for listening, and now Mike, let’s begin the Q&amp;A.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>We
+believe this is a positive leading indicator for process equipment demand in 2026. NAND—where
+Q4 Fiscal 2025 Earnings Call
+
+PREPARED REMARKS | NOVEMBER 13, 2025
+PAGE | 2 APPLIED MATERIALS EXTERNAL
+historically, Applied has lower market share—is on track to approximately double in 2025 even though it
+remains a relatively small portion of the wafer fab equipment market. In DRAM—where Applied has
+strong process technology leadership—overall spending is tracking to be approximately flat for calendar
+2025.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 70%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.80</span>
+        </div>
+        <p>Nevertheless, we strengthened our leadership position in DRAM, growing revenues from leading-
+edge customers by more than 50% over the past four fiscal quarters. As we look ahead to 2026, we
+expect the spending mix to play more to Applied’s strengths with leading-edge foundry-logic, DRAM,
+and advanced packaging being the fastest growing areas of the market. MARKET OUTLOOK
+I recently returned from an extended trip to Asia.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>And we are working closely with our customers to optimize yield, outputs,
+and fab ramp times with valuable new innovations in services, process diagnostics and control, and
+output innovation products. Brice, over to you. BRICE HILL | Senior Vice President and Chief Financial Officer
+Thanks Gary.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Q3 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | AUGUST 13, 2026
+PAGE | 7 APPLIED MATERIALS EXTERNAL
+OTHER Q3 COMMENTARY
+From a regional perspective, China represented 26% of our Semiconductor Systems plus AGS
+revenue. We now expect our China revenue to increase this calendar year led by investments in
+28-nanometer foundry-logic where Applied has strong technology differentiation and share. Other
+revenue of $294 million was in line with our expectations.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Other revenue of $280
+million was in line with our expectations. China represented 24% of our Semiconductor Systems plus AGS revenue. We expect our business in
+China, and our ICAPS business worldwide, to be flat to slightly higher in the calendar year.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Semiconductor Systems Q2 FY2026 Q2 FY2025
+
+(in millions, except percentages)
+
+Revenue $ 5,965 $ 5,401
+
+Foundry, logic and other 67 % 66 %
+
+DRAM 29 % 27 %
+
+Flash memory 4 % 7 %
+
+Gross margin 54.7 % 53.5 %
+
+Operating income $ 2,092 $ 1,770
+
+Operating margin 35.1 % 32.8 %
+
+Non-GAAP Results
+
+Non-GAAP gross margin 54.8 % 53.6 %
+
+Non-GAAP operating income $ 2,102 $ 1,781
+
+Non-GAAP operating margin 35.2 % 33.0 %
+
+Applied Global Services Q2 FY2026 Q2 FY2025
+
+(in millions, except percentages)
+
+Revenue $ 1,665 $ 1,420
+
+Gross margin 34.7 % 33.5 %
+
+Operating income $ 487 $ 378
+
+Operating margin 29.2 % 26.6 %
+
+Non-GAAP Results
+
+Non-GAAP gross margin 34.7 % 33.5 %
+
+Non-GAAP operating income $ 487 $ 378
+
+Non-GAAP operating margin 29.2 % 26.6 %
+
+Other Q2 FY2026 Q2 FY2025
+
+(in millions)
+
+Revenue $ 280 $ 279
+
+Cost of products sold and expenses (336) (258)
+
+Operating income (loss) $ (56) $ 21
+
+Applied Materials, Inc. Page 5 of 14
+Use of Non-GAAP Financial Measures
+Applied provides investors with certain non-GAAP financial measures, which are adjusted for the impact of certain costs, expenses, gains and losses, including, as applicable, certain items related to mergers and acquisitions; restructuring and severance charges and any associated adjustments; legal settlement charges; impairments of assets; gain or loss, dividends and impairments on strategic investments; certain income tax items; and other discrete adjustments. On a non-GAAP basis, the tax effect related to share-based compensation is recognized ratably over the fiscal year. Reconciliations of these non-GAAP measures to the most directly comparable financial measures calculated and presented in accordance with GAAP are provided in the financial tables included in this release.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>UNAUDITED CONSOLIDATED CONDENSED STATEMENTS OF OPERATIONS
+
+Three Months Ended Six Months Ended
+
+(In millions, except per share amounts) April 26, 2026 April 27, 2025 April 26, 2026 April 27, 2025
+
+Revenue $ 7,910 $ 7,100 $ 14,922 $ 14,266
+
+Cost of products sold 3,963 3,615 7,540 7,285
+
+Gross profit 3,947 3,485 7,382 6,981
+
+Operating expenses:
+
+Research, development and engineering 1,027 893 1,955 1,752
+
+Marketing and selling 233 216 455 422
+
+General and administrative 164 207 353 463
+
+Legal settlement — — 253 —
+
+Restructuring charges — — 12 —
+
+Total operating expenses 1,424 1,316 3,028 2,637
+
+Income from operations 2,523 2,169 4,354 4,344
+
+Interest expense 69 68 138 132
+
+Interest and other income (expense), net 771 221 1,337 229
+
+Income before income taxes 3,225 2,322 5,553 4,441
+
+Provision for income taxes 419 185 721 1,119
+
+Net income $ 2,806 $ 2,137 $ 4,832 $ 3,322
+
+Earnings per share:
+
+Basic $ 3.53 $ 2.64 $ 6.09 $ 4.10
+
+Diluted $ 3.51 $ 2.63 $ 6.05 $ 4.08
+
+Weighted average number of shares:
+
+Basic 794 809 794 811
+
+Diluted 799 812 799 815
+
+Applied Materials, Inc. Page 8 of 14
+APPLIED MATERIALS, INC. UNAUDITED CONSOLIDATED CONDENSED BALANCE SHEETS
+
+(In millions) April 26, 2026 October 26, 2025
+
+ASSETS
+
+Current assets:
+
+Cash and cash equivalents $ 6,301 $ 7,241
+
+Short-term investments 1,940 1,332
+
+Accounts receivable, net 6,372 5,185
+
+Inventories 6,343 5,915
+
+Other current assets 1,615 1,208
+
+Total current assets 22,571 20,881
+
+Long-term investments 5,142 4,327
+
+Property, plant and equipment, net 5,255 4,610
+
+Goodwill 3,824 3,707
+
+Purchased technology and other intangible assets, net 330 226
+
+Deferred income taxes and other assets 3,164 2,548
+
+Total assets $ 40,286 $ 36,299
+
+LIABILITIES AND STOCKHOLDERS’ EQUITY
+
+Current liabilities:
+
+Short-term debt $ 1,199 $ 100
+
+Accounts payable and accrued expenses 5,229 5,333
+
+Contract liabilities 2,570 2,566
+
+Total current liabilities 8,998 7,999
+
+Long-term debt 5,256 6,455
+
+Income taxes payable 704 356
+
+Other liabilities 1,419 1,074
+
+Total liabilities 16,377 15,884
+
+Total stockholders’ equity 23,909 20,415
+
+Total liabilities and stockholders’ equity $ 40,286 $ 36,299
+
+Applied Materials, Inc. Page 9 of 14
+APPLIED MATERIALS, INC. UNAUDITED CONSOLIDATED CONDENSED STATEMENTS OF CASH FLOWS
+
+(In millions) Three Months Ended Six Months Ended
+
+April 26, 2026 April 27, 2025 April 26, 2026 April 27, 2025
+
+Cash flows from operating activities:
+
+Net income $ 2,806 $ 2,137 $ 4,832 $ 3,322
+
+Adjustments required to reconcile net income to cash provided by operating activities:
+
+Depreciation and amortization 135 103 262 208
+
+Restructuring charges — — 12 —
+
+(Gain) / loss and impairment on investments (672) (76) (1,138) 24
+
+Share-based compensation 169 159 376 354
+
+Deferred income taxes 152 4 74 672
+
+Other 5 (33) 4 (38)
+
+Net change in operating assets and liabilities (1,750) (723) (1,891) (2,046)
+
+Cash provided by operating activities 845 1,571 2,531 2,496
+
+Cash flows from investing activities:
+
+Capital expenditures (635) (510) (1,281) (891)
+
+Cash paid for acquisitions, net of cash acquired (175) (1) (175) (29)
+
+Proceeds from asset sale 6 33 6 33
+
+Proceeds from sales and maturities of investments 2,091 1,921 3,234 3,144
+
+Purchases of investments (2,246) (1,222) (3,523) (2,933)
+
+Cash provided by (used in) investing activities (959) 221 (1,739) (676)
+
+Cash flows from financing activities:
+
+Proceeds from issuance of commercial paper 100 100 300 300
+
+Repayments of commercial paper (200) (100) (400) (300)
+
+Proceeds from common stock issuances 131 129 131 129
+
+Common stock repurchases (400) (1,670) (737) (2,988)
+
+Tax withholding payments for vested equity awards (80) (35) (309) (177)
+
+Payments of dividends to stockholders (365) (325) (730) (651)
+
+Payments of debt issuance costs — (2) — (2)
+
+Cash used in financing activities (814) (1,903) (1,745) (3,689)
+
+Increase (decrease) in cash, cash equivalents and restricted cash equivalents (928) (111) (953) (1,869)
+
+Cash, cash equivalents and restricted cash equivalents—beginning of period 7,287 6,355 7,312 8,113
+
+Cash, cash equivalents and restricted cash equivalents — end of period $ 6,359 $ 6,244 $ 6,359 $ 6,244
+
+Reconciliation of cash, cash equivalents, and restricted cash equivalents
+
+Cash and cash equivalents $ 6,301 $ 6,169 $ 6,301 $ 6,169
+
+Restricted cash equivalents included in deferred income taxes and other assets 58 75 58 75
+
+Total cash, cash equivalents, and restricted cash equivalents $ 6,359 $ 6,244 $ 6,359 $ 6,244
+
+Supplemental cash flow information:
+
+Cash payments for income taxes $ 538 $ 763 $ 650 $ 833
+
+Cash refunds from income taxes $ 13 $ 5 $ 16 $ 75
+
+Cash payments for interest $ 54 $ 68 $ 119 $ 120
+
+Applied Materials, Inc. Page 10 of 14
+Additional Information
+
+Q2 FY2026 Q2 FY2025
+
+Revenue by Geography ( In millions )
+
+United States $ 941 $ 808
+
+% of Total 12 % 11 %
+
+Europe $ 347 $ 252
+
+% of Total 4 % 4 %
+
+Japan $ 623 $ 572
+
+% of Total 8 % 8 %
+
+Korea $ 1,572 $ 1,562
+
+% of Total 20 % 22 %
+
+Taiwan $ 2,155 $ 1,997
+
+% of Total 27 % 28 %
+
+Southeast Asia $ 185 $ 135
+
+% of Total 2 % 2 %
+
+China $ 2,087 $ 1,774
+
+% of Total 27 % 25 %
+
+Employees (In thousands)
+
+Regular Full Time 36.4 36.0
+
+Applied Materials, Inc.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Page 11 of 14
+APPLIED MATERIALS, INC. UNAUDITED RECONCILIATION OF GAAP TO NON-GAAP RESULTS
+
+Three Months Ended Six Months Ended
+
+(In millions, except percentages) April 26, 2026 April 27, 2025 April 26, 2026 April 27, 2025
+
+Non-GAAP Gross Profit
+
+GAAP reported gross profit $ 3,947 $ 3,485 $ 7,382 $ 6,981
+
+Certain items associated with acquisitions 1 6 6 13 13
+
+Non-GAAP gross profit $ 3,953 $ 3,491 $ 7,395 $ 6,994
+
+Non-GAAP gross margin 50.0 % 49.2 % 49.6 % 49.0 %
+
+Non-GAAP Operating Income
+
+GAAP reported operating income $ 2,523 $ 2,169 $ 4,354 $ 4,344
+
+Certain items associated with acquisitions 1 10 11 21 23
+
+Acquisition integration and deal costs 3 — 3 3
+
+Legal settlement 2 — — 253 —
+
+Restructuring charges 3 — — 12 —
+
+Non-GAAP operating income $ 2,536 $ 2,180 $ 4,643 $ 4,370
+
+Non-GAAP operating margin 32.1 % 30.7 % 31.1 % 30.6 %
+
+Non-GAAP Net Income
+
+GAAP reported net income $ 2,806 $ 2,137 $ 4,832 $ 3,322
+
+Certain items associated with acquisitions 1 10 11 21 23
+
+Acquisition integration and deal costs 3 — 3 3
+
+Legal settlement 2 — — 253 —
+
+Restructuring charges 3 — — 12 —
+
+Realized loss (gain), dividends and impairments on strategic investments, net 15 (18) 29 (27)
+
+Unrealized loss (gain) on strategic investments, net (685) (80) (1,169) 26
+
+Foreign exchange loss (gain) related to purchase of strategic investment — 23 — 23
+
+Loss (gain) on asset sale — (44) — (44)
+
+Income tax effect of share-based compensation 4 7 4 (14) (6)
+
+Income tax effects related to intra-entity intangible asset transfers 5 32 32 63 706
+
+Resolution of prior years’ income tax filings and other tax items 9 (124) 49 (140)
+
+Income tax effect of non-GAAP adjustments 6 89 (1) 106 —
+
+Non-GAAP net income $ 2,286 $ 1,940 $ 4,185 $ 3,886
+
+1 These items are incremental charges attributable to completed acquisitions, consisting of amortization of purchased intangible assets. 2 Charge of $253 million for settlement with the U.S. Commerce Department Bureau of Industry and Security to resolve a previously disclosed export controls compliance matter. 3 The restructuring charges related to a workforce reduction plan announced in the fourth quarter of fiscal 2025.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>4 GAAP basis tax benefit related to share-based compensation is recognized ratably over the fiscal year on a non-GAAP basis. 5 Amount for the six months ended April 27, 2025, included changes to the income tax provision of $62 million from amortization of intangibles and a $644 million remeasurement of deferred tax assets resulting from new tax incentive agreements in Singapore in the first quarter of fiscal 2025. 6 Adjustment to provision for income taxes related to non-GAAP adjustments reflected in income before income taxes.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Applied Materials, Inc. Page 14 of 14
+APPLIED MATERIALS, INC. UNAUDITED RECONCILIATION OF GAAP TO NON-GAAP EFFECTIVE INCOME TAX RATE
+
+Three Months Ended
+
+(In millions, except percentages) April 26, 2026
+
+GAAP provision for income taxes (a) $ 419
+
+Income tax effect of share-based compensation (7)
+
+Income tax effects related to intra-entity intangible asset transfers (32)
+
+Resolutions of prior years’ income tax filings and other tax items (9)
+
+Income tax effect of non-GAAP adjustments (89)
+
+Non-GAAP provision for income taxes (b) $ 282
+
+GAAP income before income taxes (c) $ 3,225
+
+Certain items associated with acquisitions 10
+
+Acquisition integration and deal costs 3
+
+Realized loss (gain), dividends and impairments on strategic investments, net 15
+
+Unrealized loss (gain) on strategic investments, net (685)
+
+Non-GAAP income before income taxes (d) $ 2,568
+
+GAAP effective income tax rate (a/c) 13.0 %
+
+Non-GAAP effective income tax rate (b/d) 11.0 %
+
+UNAUDITED RECONCILIATION OF NON-GAAP FREE CASH FLOW
+
+Three Months Ended Six Months Ended
+
+(In millions) April 26, 2026 April 27, 2025 April 26, 2026 April 27, 2025
+
+Cash provided by operating activities $ 845 $ 1,571 $ 2,531 $ 2,496
+
+Capital expenditures (635) (510) (1,281) (891)
+
+Non-GAAP free cash flow $ 210 $ 1,061 $ 1,250 $ 1,605</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>EPIC will come online later this year, bringing together
+key innovators from our customers and Applied to significantly increase value creation velocity. Brice,
+over to you. BRICE HILL | Senior Vice President, Chief Financial Officer
+Thank you, Gary, and thanks everyone for joining us today.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Q1 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | FEBRUARY 12, 2026
+PAGE | 5 APPLIED MATERIALS EXTERNAL
+Q1 RESULTS
+Next, I’ll briefly summarize our Q1 results. Revenue of $7 billion was in the upper end of our guidance
+range and down 2% year over year. Revenue in China declined 7% year over year and represented
+27% of combined semi equipment and AGS sales, and 30% of overall sales.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>We plan to cover transistors and wiring on Wednesday, April 8th at 9:00
+a.m., Pacific Time, and will host a live Webcast. Finally, we are excited to announce two special events
+during SEMICON West. On Monday afternoon, October 12th, we plan to host an investor open house
+event at the new EPIC Center in Silicon Valley, California.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Non-GAAP gross margin
+was 70 basis points above the midpoint of our expectation and grew 20 basis points year over year to
+49.1%. Non-GAAP opex was in line with our expectation and grew 2% year over year to $1.34 billion,
+with an 8% increase in R&amp;D investments largely offset by G&amp;A spending reductions. Non-GAAP
+operating profit declined 4% year over year to $2.1 billion.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Non-GAAP earnings per share of $2.38 was
+at the top of the guidance range and flat year over year. Included in our GAAP results is an accrual of $252.5 million related to an export controls compliance
+matter we disclosed in our 2022 10-K and later filings. The Department of Justice and SEC have closed
+their inquiries into this matter with no enforcement actions.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>To help with your
+models, today’s earnings press release and slide presentation include tables that provide a recast for
+these changes. Semiconductor Systems revenue exceeded our expectation in Q1 and included record DRAM revenue. On a year-over-year basis, revenue declined 8% to $5.14 billion.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Applied is the materials engineering leader in the
+fastest growing segments of the semiconductor market, and we are driving our operations teams and
+supply chain partners to increase capacity and output as our customers ramp in 2026 and 2027. Thank you for listening, and now Mike, let’s begin the Q&amp;A.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Based on our conversations with our customers and other industry players, we are
+preparing our operations and service organizations to be ready to support higher demand beginning in
+the second half of calendar 2026. FY2025 RESULTS
+Next, I’ll briefly summarize our fiscal 2025 results versus fiscal 2024. Revenue grew 4% to $28.4B, with
+growth across all of our segments.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-positive" aria-label="Evidence sentiment: POSITIVE">Sentiment POSITIVE · 0.75</span>
+        </div>
+        <p>Finally, as of Q1 of fiscal 2026, we are fully
+allocating corporate support costs to our businesses. This change will have the effect of reducing
+Semiconductor Systems and AGS operating margins but also give our teams better visibility and
+opportunity to optimize these costs. Q1 GUIDANCE
+Now, I’ll share our guidance for Q1 which includes the reporting changes I just outlined.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.40</span>
+        </div>
+        <p>Over the past 12 months, multiple trade
+rule changes have reduced the size of our accessible market in China. Overall, China declined to 28%
+of our total systems and service revenues in fiscal 2025, and to 25% for our fourth quarter. In 2026, we
+expect wafer fab equipment spending in China to be lower, and we are not anticipating significant
+changes to market restrictions.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 60%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>In the areas of the market where we can operate, we are competing
+well and maintaining market share. Outside of China, the fastest growing areas of the market in 2025
+were segments where Applied had low or no share. In leading-edge foundry-logic, investment was more oriented towards advanced lithography.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Q3 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | AUGUST 13, 2026
+PAGE | 1 APPLIED MATERIALS EXTERNAL
+MIKE SULLIVAN | Corporate Vice President, Investor Relations
+Good afternoon everyone and thank you for joining today’s call. With me are Gary Dickerson, our
+President and CEO, and Brice Hill, our Chief Financial Officer. Before we begin, I’d like to remind you
+that today's call includes forward-looking statements which are subject to risks and uncertainties that
+could cause our actual results to differ.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Information concerning these risks and uncertainties is
+discussed in our most recent form 10-Q and other filings with the SEC. Today's call also includes
+non-GAAP financial measures. Reconciliations to GAAP measures can be found in today's earnings
+press release and in our quarterly earnings materials, which are available on our website at
+ir.appliedmaterials.com.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-08-13</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>In addition, any comments regarding calendar 2026 refer to Q2 of this fiscal
+year through Q1 of fiscal 2027—which will be a 14-week quarter. Next, I’d like to remind you about our two special events during SEMICON West. On Monday afternoon,
+October 12th, we will host an unveiling of the new EPIC Center in Silicon Valley, California and on
+Tuesday morning, October 13th, we hope you’ll join Gary, Brice and our business unit leaders for our
+investor breakfast presentation at the Yerba Buena Center in San Francisco. You can join us in person
+or on a live webcast.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Q2 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | MAY 14, 2026
+PAGE | 1 APPLIED MATERIALS EXTERNAL
+MIKE SULLIVAN | Corporate Vice President, Investor Relations
+Good afternoon everyone and thank you for joining today’s call. With me are Gary Dickerson, our
+President and CEO, and Brice Hill, our Chief Financial Officer. Before we begin, I’d like to remind you
+that today's call includes forward-looking statements which are subject to risks and uncertainties that
+could cause our actual results to differ.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Information concerning these risks and uncertainties is
+discussed in our most recent form 10-Q and other filings with the SEC. Today's call also includes
+non-GAAP financial measures. Reconciliations to GAAP measures can be found in today's earnings
+press release and in our quarterly earnings materials, which are available on our website at
+ir.appliedmaterials.com.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>We will cover DRAM and Advanced Packaging on a live webcast on Thursday, June 25th,
+at 9AM Pacific Time. Next, I’d like to remind you about our two special events during SEMICON West. On Monday afternoon, October 12th, we invite you to the unveiling of the new EPIC Center in
+Sunnyvale, California and on Tuesday morning, October 13th, we hope you’ll join Gary, Brice and our
+business unit leaders for our investor breakfast presentation at the Yerba Buena Center in San
+Francisco. You can join us in person or on a live webcast.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Exhibit 99.1
+
+Investor Relations Contact:
+Mike Sullivan (408) 986-7977
+mike_sullivan@amat.com
+Media Contact:
+Ricky Gradwohl (408) 235-4676
+ricky_gradwohl@amat.com
+APPLIED MATERIALS ANNOUNCES SECOND QUARTER 2026 RESULTS
+
+•
+Record revenue $7.91 billion, up 11 percent year over year
+•
+GAAP gross margin 49.9 percent and non-GAAP gross margin 50.0 percent
+•
+Record GAAP EPS $3.51 and record non-GAAP EPS $2.86, up 33 percent and 20 percent year over year, respectively
+•
+Announced new EPIC Center partner engagements designed to accelerate commercialization of next-generation semiconductor technologies
+SANTA CLARA, Calif., May 14, 2026 — Applied Materials, Inc. (NASDAQ: AMAT) today reported results for its second quarter ended Apr. 26, 2026. Second Quarter Results
+Applied generated record revenue of $7.91 billion.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Applied Materials, Inc. Page 4 of 14
+Business Outlook
+Applied’s total revenue and non-GAAP diluted EPS for the third quarter of fiscal 2026 are expected to be as follows:
+
+Q3 FY2026
+
+(In millions, except per share amounts)
+
+Total revenue $ 8,950 +/- $ 500
+
+Non-GAAP diluted EPS $ 3.36 +/- $ 0.20
+
+This outlook for non-GAAP diluted EPS excludes known charges related to completed acquisitions of $0.01 per share, includes the normalized tax benefit of share-based compensation of $0.01 per share and includes a net income tax benefit related to intra-entity intangible asset transfers of $0.04 per share, but does not reflect any items that are unknown at this time, such as any additional charges related to acquisitions or other non-operational or unusual items, as well as other tax-related items, which we are not able to predict without unreasonable efforts due to their inherent uncertainty. Second Quarter Reportable Segment Information
+Effective in the first quarter of fiscal 2026, management moved our 200-millimeter equipment business to Semiconductor Systems. The business was previously included in Applied Global Services.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Additionally, effective in the first quarter of fiscal 2026, management began fully allocating corporate support costs to our operating segments. Prior-period numbers have been recast to conform to the current-year presentation. Display operating segment financial results are included in the Other category balances below.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>The presentation of this additional information is not meant to be considered in isolation or as a substitute for the directly comparable financial measures prepared in accordance with GAAP. Webcast Information
+Applied Materials will discuss these results during an earnings call that begins at 1:30 p.m. Pacific Time today.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>A live webcast and related slide presentation will be available at
+https://ir.appliedmaterials.com
+. A replay will be available on the website beginning at 5:00 p.m. Pacific Time today.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Applied Materials, Inc. Page 12 of 14
+APPLIED MATERIALS, INC. UNAUDITED RECONCILIATION OF GAAP TO NON-GAAP RESULTS
+
+Three Months Ended Six Months Ended
+
+(In millions, except per share amounts) April 26, 2026 April 27, 2025 April 26, 2026 April 27, 2025
+
+Non-GAAP Earnings Per Diluted Share
+
+GAAP reported earnings per diluted share $ 3.51 $ 2.63 $ 6.05 $ 4.08
+
+Certain items associated with acquisitions 0.01 0.01 0.03 0.02
+
+Legal settlement — — 0.32 —
+
+Restructuring charges — — 0.01 —
+
+Realized loss (gain), dividends and impairments on strategic investments, net 0.08 (0.02) 0.09 (0.03)
+
+Unrealized loss (gain) on strategic investments, net (0.80) (0.10) (1.38) 0.03
+
+Foreign exchange loss (gain) related to purchase of strategic investment — 0.03 — 0.03
+
+Loss (gain) on asset sale — (0.05) — (0.05)
+
+Income tax effect of share-based compensation 0.01 — (0.02) (0.01)
+
+Income tax effects related to intra-entity intangible asset transfers 1 0.04 0.04 0.08 0.87
+
+Resolution of prior years’ income tax filings and other tax items 0.01 (0.15) 0.06 (0.17)
+
+Non-GAAP earnings per diluted share $ 2.86 $ 2.39 $ 5.24 $ 4.77
+
+Weighted average number of diluted shares 799 812 799 815
+
+1 Amount for the six months ended April 27, 2025, included changes to the income tax provision of $0.08 per diluted share from amortization of intangibles and $0.79 per diluted share from a remeasurement of deferred tax assets resulting from new tax incentive agreements in Singapore in the first quarter of fiscal 2025. Applied Materials, Inc. Page 13 of 14
+
+APPLIED MATERIALS, INC.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-05-14</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>UNAUDITED RECONCILIATION OF GAAP TO NON-GAAP RESULTS
+
+Three Months Ended Six Months Ended
+
+(In millions, except percentages) April 26, 2026 April 27, 2025 April 26, 2026 April 27, 2025
+
+Semiconductor Systems Non-GAAP Gross Profit
+
+GAAP reported gross profit $ 3,264 $ 2,889 $ 6,058 $ 5,875
+
+Certain items associated with acquisitions 1 6 6 13 13
+
+Non-GAAP gross profit $ 3,270 $ 2,895 $ 6,071 $ 5,888
+
+Non-GAAP gross margin 54.8 % 53.6 % 54.7 % 53.5 %
+
+Applied Global Services Non-GAAP Gross Profit
+
+GAAP reported gross profit $ 577 $ 476 $ 1,114 $ 913
+
+Non-GAAP gross profit $ 577 $ 476 $ 1,114 $ 913
+
+Non-GAAP gross margin 34.7 % 33.5 % 34.6 % 32.9 %
+
+Semiconductor Systems Non-GAAP Operating Income
+
+GAAP reported operating income $ 2,092 $ 1,770 $ 3,519 $ 3,642
+
+Certain items associated with acquisitions 1 10 11 21 23
+
+Acquisition integration and deal costs — — — 2
+
+Legal settlement 2 — — 253 —
+
+Non-GAAP operating income $ 2,102 $ 1,781 $ 3,793 $ 3,667
+
+Non-GAAP operating margin 35.2 % 33.0 % 34.2 % 33.3 %
+
+Applied Global Services Non-GAAP Operating Income
+
+GAAP reported operating income $ 487 $ 378 $ 925 $ 714
+
+Acquisition integration and deal costs — — — 1
+
+Non-GAAP operating income $ 487 $ 378 $ 925 $ 715
+
+Non-GAAP operating margin 29.2 % 26.6 % 28.7 % 25.8 %
+
+1 These items are incremental charges attributable to completed acquisitions, consisting of amortization of purchased intangible assets. 2 Charge of $253 million for settlement with the U.S. Commerce Department Bureau of Industry and Security to resolve a previously disclosed export controls compliance matter. Note: The reconciliation of GAAP and non-GAAP segment results above does not include certain revenues, costs of products sold and operating expenses that are reported within other and included in consolidated operating income.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Q1 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | FEBRUARY 12, 2026
+PAGE | 1 APPLIED MATERIALS EXTERNAL
+MIKE SULLIVAN | Corporate Vice President, Investor Relations
+Good afternoon everyone and thank you for joining today’s call. With me are Gary Dickerson, our
+President and CEO, and Brice Hill, our Chief Financial Officer. Before we begin, I’d like to remind you
+that today's call includes forward-looking statements which are subject to risks and uncertainties that
+could cause our actual results to differ.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Information concerning these risks and uncertainties is
+discussed in our most recent form 10-K and other filings with the SEC. Today's call also includes
+non-GAAP financial measures. Reconciliations to GAAP measures can be found in today's earnings
+press release and in our quarterly earnings materials, which are available on our website at
+ir.appliedmaterials.com.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>We issued a press release and filed an 8-K
+related to the settlement we reached with the U.S. Department of Commerce Bureau of Industry and
+Security to resolve its inquiry, and you can find all of our comments related to the matter in these
+documents. Q1 SEGMENT RESULTS
+Next, I’ll summarize our segment results. As a reminder, beginning in Q1, our 200mm systems
+business has moved from the Applied Global Services segment to the Semiconductor Systems
+segment; corporate support costs previously reflected in Corporate and Other are now being fully
+allocated to our businesses; and Display business results are now included in Other.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Finally, we
+distributed $702 million to shareholders in cash dividends and stock buybacks. Over the past year
+we’ve distributed over 85% of free cash flow to shareholders. Q1 Fiscal 2026 Earnings Call
+
+PREPARED REMARKS | FEBRUARY 12, 2026
+PAGE | 6 APPLIED MATERIALS EXTERNAL
+Q2 GUIDANCE
+Now, I’ll share our guidance for Q2.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2026-02-12</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>We hope you’ll join us there. And on
+Tuesday morning, October 13th, we plan to host an investor breakfast in San Francisco. We hope to
+see you in person or on the webcast. And with that introduction, I'd now like to turn the call over to Gary Dickerson.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Q4 Fiscal 2025 Earnings Call
+
+PREPARED REMARKS | NOVEMBER 13, 2025
+PAGE | 1 APPLIED MATERIALS EXTERNAL
+MIKE SULLIVAN | Corporate Vice President, Investor Relations
+Good afternoon everyone and thank you for joining today’s call. With me are Gary Dickerson, our
+president and CEO and Brice Hill, our chief financial officer. Before we begin, I’d like to remind you that
+today's call includes forward-looking statements which are subject to risks and uncertainties that could
+cause our actual results to differ.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>Information concerning these risks and uncertainties is discussed in
+our most recent form 10-Q and other filings with the SEC. Today's call also includes non-GAAP
+financial measures. Reconciliations to GAAP measures can be found in today's earnings press release
+and in our quarterly earnings materials, which are available on our Investor Relations website at
+ir.appliedmaterials.com.</p>
+      </article>
+
+      <article class="evidence-item">
+        <div class="evidence-meta">
+           <span>2025-11-13</span>
+           <span>Importance 20%</span>
+           <span class="evidence-sentiment evidence-sentiment-neutral" aria-label="Evidence sentiment: NEUTRAL">Sentiment NEUTRAL · 0.50</span>
+        </div>
+        <p>First, as of Q4
+of fiscal 2025, our Display business is being reported in Corporate and Other. There is no change to
+our Display strategy. Next, as of Q1 fiscal 2026, we are moving our 200mm equipment business from
+Applied Global Services to Semiconductor Systems.</p>
+      </article>
+    </details></div>
+        </section>
+      </section>
+
+      <aside class="terminal-brief">
+        <section class="terminal-brief-section" aria-labelledby="thesis-title">
+          <div class="terminal-pane-title">
+            <span>INVESTOR BRIEF</span>
+            <span>01</span>
+          </div>
+          <div class="terminal-panel-copy">
+            <h2 id="thesis-title">Personalization lens</h2>
+            <p>Save the preferences used to personalize the research output.</p>
+          </div>
+          <form id="thesis-form" class="terminal-form">
+            <label>
+              <span>COMPANIES</span>
+              <input id="thesis-companies" name="companies" placeholder="META, CRM" required="">
+              <small>APPROVED TICKERS, COMMA SEPARATED</small>
+            </label>
+            <div class="terminal-form-row">
+              <label>
+                <span>RISK</span>
+                <select id="risk-tolerance" name="risk_tolerance">
+                  <option value="low">Low</option>
+                  <option value="medium" selected="selected">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+              <label>
+                <span>HORIZON</span>
+                <select id="investment-horizon" name="investment_horizon">
+                  <option value="short_term">Short term</option>
+                  <option value="long_term" selected="selected">Long term</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>STYLE</span>
+              <select id="investment-style" name="investment_style">
+                <option value="passive" selected="selected">Passive</option>
+                <option value="active">Active</option>
+              </select>
+            </label>
+            <label>
+              <span>MANDATE <em>OPTIONAL</em></span>
+              <textarea id="thesis-description" name="description" rows="3" placeholder="Prefer durable compounders."></textarea>
+            </label>
+            <div class="terminal-form-actions">
+              <button id="thesis-submit" type="submit">Save thesis</button>
+              <button id="cancel-edit" class="button-quiet" type="button" hidden="">CANCEL</button>
+            </div>
+          </form>
+          <div id="thesis-message" class="message success" role="status" aria-live="polite">Thesis saved.</div>
+        </section>
+
+        <section class="terminal-brief-section terminal-saved-section" aria-labelledby="saved-theses-title">
+          <div class="terminal-pane-title">
+            <span id="saved-theses-title">SAVED BRIEFS</span>
+            <button id="refresh-theses" type="button">REFRESH</button>
+          </div>
+          <div id="thesis-list" class="thesis-list">
+    <article class="thesis-card">
+      <h3>AMAT</h3>
+      <div class="thesis-meta">
+        <span class="tag">low risk</span>
+        <span class="tag">long term</span>
+        <span class="tag">passive</span>
+      </div>
+      <p>Focus on fact if decisions are long term</p>
+      <button class="button button-quiet edit-thesis" type="button" data-thesis-id="59432fe8-f563-4f30-b4da-95377359cf79">Edit thesis</button>
+    </article>
+
+    <article class="thesis-card">
+      <h3>META</h3>
+      <div class="thesis-meta">
+        <span class="tag">high risk</span>
+        <span class="tag">short term</span>
+        <span class="tag">active</span>
+      </div>
+      <p>Focus on high returns in next couple months</p>
+      <button class="button button-quiet edit-thesis" type="button" data-thesis-id="fe28337f-cbe8-4a4a-89c5-e4ef259bbff2">Edit thesis</button>
+    </article>
+  </div>
+        </section>
+
+        <section class="terminal-brief-section terminal-access-section" aria-labelledby="account-title">
+          <div class="terminal-pane-title">
+            <span id="account-title">SESSION ACCESS</span>
+            <span>LOCAL</span>
+          </div>
+          <div class="terminal-panel-copy">
+            <p>Create a local account. The API key remains only in this browser session.</p>
+          </div>
+          <form id="account-form" class="terminal-form">
+            <label>
+              <span>EMAIL</span>
+              <input id="account-email" name="email" type="email" autocomplete="email" placeholder="investor@example.com" required="">
+            </label>
+            <label>
+              <span>USERNAME</span>
+              <input id="account-username" name="username" autocomplete="username" placeholder="investor" required="">
+            </label>
+            <button type="submit">CREATE ACCOUNT</button>
+          </form>
+          <div id="account-message" class="message" role="status" aria-live="polite"></div>
+          <div id="api-key-panel" class="key-panel">
+            <div>
+              <span>CURRENT SESSION KEY</span>
+              <code id="api-key-value">[redacted]</code>
+            </div>
+            <button id="clear-session" class="button-quiet" type="button">CLEAR</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <script src="Sentiment%20System%20_%20Research%20Terminal_files/app_EBml.js" defer="defer"></script>
+
+
+</body></html>

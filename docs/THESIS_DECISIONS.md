@@ -64,7 +64,9 @@ specification.
   eleven-symbol Nasdaq snapshot `nasdaq_2026_10_18_research_v2`, original JSON
   responses and provider-reported `Close` CSVs through 2026-10-16, linked to the
   unchanged corrected corpus by `thesis-v2-current-cache-sec-form-aware-v2-market-v1`.
-- Use a fixture-based email/webhook-shaped adapter for company communications rather than private live email integration.
+- Do not ingest investor-relations email. The development fixture endpoint
+  accepts synthetic company communication payloads; the research corpus uses
+  public SEC and investor-relations documents.
 - Keep raw and cleaned document representations and compare them experimentally.
 - Cleaning should remove clearly irrelevant boilerplate, navigation text, duplicated legal language, and formatting noise without discarding the raw source.
 
@@ -94,6 +96,9 @@ specification.
 - Retrieve and cross-encoder-rerank **displayed evidence** against a versioned
   investor-independent financial objective (FEAT-033). Retrieval relevance does
   not replace LLM importance or select the scoring/aggregation subset.
+  At the 2026-12-13 thesis cutoff (`d996f7e`), the prediction path orders
+  evidence by importance, publication date, and chunk identifier. The
+  cross-encoder path is outside that baseline.
 - Evaluate chunking, contextualization and reranking separately on source-linked
   development queries with an independent confirmation set (FEAT-042). The
   method/library/model choices and review protocol are specified in
@@ -101,8 +106,12 @@ specification.
 
 ## Evaluation
 
-- Use a daily scheduled batch plus a manual trigger; event-driven processing is out of scope for the thesis.
-- Align each document signal to the first trading day after publication and prevent later information from entering the context.
+- Use a separate batch to prepare the scores, with overnight scheduling as the
+  intended cadence. At the thesis cutoff, the manual trigger is implemented and
+  the scheduler is a placeholder.
+- For predictions, use sources published strictly before `as_of` and align
+  evaluation to the first trading day strictly after that date. Coverage
+  records use publication dates as reference dates without sampling predictions.
 - Evaluate multiple forward horizons: 1, 5, 20, 60, and optionally 252 trading days.
 - Measure market usefulness with forward excess return against a sector benchmark, using the S&P 500 as fallback.
 - Report sensitivity against the S&P 500 benchmark.
@@ -122,19 +131,24 @@ specification.
 
 ## Runtime And Architecture
 
-- Revise the architecture into a thesis-focused v0.2 before rebuilding the code.
-- Preserve the conceptual boundaries of Orchestrator, Data Ingest, and RAG, but add explicit scoring, personalization, and evaluation components.
-- Use Groq as the primary LLM backend initially; keep a local Llama-compatible backend as an optional alternative.
-- Keep Cyfronet integration as a stretch goal for large prompts/private hosted models.
+- Keep orchestration, ingestion, chunk processing, scoring, personalization,
+  and evaluation behind application and adapter boundaries.
+- Use the configured Ollama or Cyfronet OpenAI-compatible endpoint for real
+  scoring; deterministic scoring is for development. The Groq adapter is a
+  placeholder at the thesis cutoff.
 - Require real local semantic embeddings for thesis results; mock hash embeddings are development-only.
 - Persist full audit artifacts: source dates and IDs, chunk scores, model/provider configuration, prompts, raw LLM responses, parsed results, strategy parameters, and run IDs. Never store secrets.
 - Rebuild the core draft API endpoints for accounts, company/group Investment Thesis CRUD, predictions, prediction history, and fixture-based company communication ingestion.
 - Prediction responses should expose base and personalized scores/labels, dates and horizons, confidence, explanation, source excerpts/IDs, importance scores, and run metadata.
-- REST API and Swagger remain sufficient for the thesis; a small same-origin
-  static browser UI is also allowed as a local testing console.
-- Authentication, user roles, and admin authorization are out of scope and should be documented as POC limitations.
-- Use Docker Compose from the beginning with the application, persistent Qdrant, PostgreSQL, Prometheus, and Grafana. Keep observability focused on useful batch, retrieval, LLM, and evaluation metrics.
+- The same-origin browser workbench covers thesis editing, loading a prepared
+  result, inspecting evidence, and manually starting the batch.
+- Account keys scope protected account operations. A separate administrator
+  role and production identity management are outside the thesis scope.
+- Compose defines the application, Qdrant, PostgreSQL, Prometheus, and Grafana.
+  Persisted stage counts and timestamps provide batch audit evidence at the
+  cutoff; application metrics remain separate work.
 
 ## Open Decisions
 
-- Exact model/runtime choice for the optional local Llama backend.
+- Evaluation run sampling, model configuration, and reporting protocol for the
+  held-out comparison.
