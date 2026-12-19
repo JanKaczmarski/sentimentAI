@@ -1,0 +1,46 @@
+{
+  "_bundle_metadata": {
+    "screenshot": "01b-visa-financial-table.png",
+    "captured_at_utc": "2026-12-17T12:04:41Z",
+    "linked_prediction_file": "data/01-visa-balanced-prediction.json.gz",
+    "prediction_id": "86b088ef76b797f273db5c9fa400c54b1fda247804bdecfbbddb04645e83a68c",
+    "run_id": "0523a509-5618-450d-9df8-d24d8795fcce",
+    "display_rank_1based": 1,
+    "note": "Same top financial-table excerpt (#1) returned for V 2026-08-28 365d snapshots (shared run_id 0523a509-5618-450d-9df8-d24d8795fcce)."
+  },
+  "excerpt_item": {
+    "chunk_id": "derived:V:sec:0001403161-26-000079:524d5ba4d78c8ba2bc74d04c7878d964abe651b0d5be3747e7e9968418688166:sec-form-aware-v2:2f91172d9a09780859be6a71119691d0dae5167cf4b03f0fadd6f983541e4016:reviewed:a1ab777dd92ae28a91ed7d589a017b24e384d8bf6f1d1566fd84468a6d25075b",
+    "published_at": "2026-04-29",
+    "sentiment": {
+      "score": 0.8,
+      "label": "POSITIVE",
+      "confidence": 1.0
+    },
+    "importance_score": 1.0,
+    "excerpt": "Three Months Ended March 31, Six Months Ended March 31,\n\n2026 2025 2026 2025\n\n(in millions, except per share data)\n\nNet revenue $ 11,230 $ 9,594 $ 22,131 $ 19,104\n\nOperating Expenses\n\nPersonnel 1,841 1,657 3,605 3,470\n\nMarketing 545 381 955 687\n\nNetwork and processing 260 224 493 431\n\nProfessional fees 238 173 446 316\n\nDepreciation and amortization 333 305 659 587\n\nGeneral and administrative 450 419 965 900\n\nLitigation provision 329 1,000 1,037 1,044\n\nTotal operating expenses 3,996 4,159 8,160 7,435\n\nOperating income 7,234 5,435 13,971 11,669\n\nNon-operating Income (Expense)\n\nInterest expense ( 178 ) ( 158 ) ( 372 ) ( 340 )\n\nInvestment income (expense) and other 118 161 301 309\n\nTotal non-operating income (expense) ( 60 ) 3 ( 71 ) ( 31 )\n\nIncome before income taxes 7,174 5,438 13,900 11,638\n\nIncome tax provision 1,153 861 2,026 1,942\n\nNet income $ 6,021 $ 4,577 $ 11,874 $ 9,696\n\nBasic Earnings Per Share\n\nClass A common stock $ 3.15 $ 2.32 $ 6.18 $ 4.90\n\nClass B-1 common stock $ 4.87 $ 3.63 $ 9.58 $ 7.68\n\nClass B-2 common stock $ 4.75 $ 3.58 $ 9.36 $ 7.57\n\nClass C common stock $ 12.58 $ 9.29 $ 24.71 $ 19.62\n\nBasic Weighted-average Shares Outstanding\n\nClass A common stock 1,674 1,721 1,681 1,725\n\nClass B-1 common stock 5 5 5 5\n\nClass B-2 common stock 120 120 120 120\n\nClass C common stock 9 9 9 9\n\nDiluted Earnings Per Share\n\nClass A common stock $ 3.14 $ 2.32 $ 6.17 $ 4.90\n\nClass B-1 common stock $ 4.87 $ 3.63 $ 9.57 $ 7.67",
+    "context_id": "",
+    "generated_context": ""
+  },
+  "chunk_score_db_metadata": {
+    "run_id": "0523a509-5618-450d-9df8-d24d8795fcce",
+    "company": "V",
+    "run_as_of": "2026-08-28",
+    "source_scope": "frozen",
+    "document_id": "derived:V:sec:0001403161-26-000079:524d5ba4d78c8ba2bc74d04c7878d964abe651b0d5be3747e7e9968418688166:sec-form-aware-v2:2f91172d9a09780859be6a71119691d0dae5167cf4b03f0fadd6f983541e4016",
+    "chunk_id": "derived:V:sec:0001403161-26-000079:524d5ba4d78c8ba2bc74d04c7878d964abe651b0d5be3747e7e9968418688166:sec-form-aware-v2:2f91172d9a09780859be6a71119691d0dae5167cf4b03f0fadd6f983541e4016:reviewed:a1ab777dd92ae28a91ed7d589a017b24e384d8bf6f1d1566fd84468a6d25075b",
+    "chunk_ordinal": "26",
+    "source_type": "sec",
+    "document_type": "10-Q",
+    "published_at": "2026-04-29",
+    "manifest_version": "thesis-v2-current-cache-sec-form-aware-v2",
+    "sentiment_score": "0.8000",
+    "sentiment_label": "POSITIVE",
+    "importance_score": "1.0000",
+    "confidence": "1.0000",
+    "excluded": "false",
+    "in_365d_window": "true",
+    "in_90d_window": "false",
+    "in_30d_window": "false",
+    "scored_at_utc": "2026-12-11T09:13:05.026751Z"
+  }
+}
